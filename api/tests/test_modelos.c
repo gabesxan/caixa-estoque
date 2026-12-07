@@ -110,11 +110,179 @@ static void testar_estoque(void)
     estoque_liberar(&estoque); /* Liberar a lista vazia também é válido. */
 }
 
+/* Verifica referências, limites e remoções no carrinho; sem entrada ou retorno. */
+static void testar_carrinho(void)
+{
+    Carrinho carrinho;
+    carrinho_iniciar(&carrinho);
+    Produto *primeiro = criar("A1");
+    Produto *segundo = criar("B2");
+    Produto copia = *primeiro; /* Mesmo código, endereço diferente. */
+    CONFERE(carrinho_vazio(&carrinho));
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 2) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, segundo, 1) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 3) == RES_OK);
+    CONFERE(carrinho.inicio->produto == primeiro && carrinho.inicio->quantidade == 5);
+    CONFERE(carrinho.inicio->proximo->produto == segundo);
+    CONFERE(carrinho_contem(&carrinho, primeiro) && !carrinho_contem(&carrinho, &copia));
+    CONFERE(carrinho_total_centavos(&carrinho) == 1500);
+    CONFERE(carrinho_total_unidades(&carrinho) == 6);
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 6) == RES_SEM_ESTOQUE);
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 0) == RES_INVALIDO);
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, INT_MAX) == RES_INVALIDO);
+    CONFERE(carrinho_alterar(&carrinho, "A1", 11) == RES_SEM_ESTOQUE);
+    CONFERE(carrinho_alterar(&carrinho, "A1", -1) == RES_INVALIDO);
+    CONFERE(carrinho_alterar(&carrinho, "X", 1) == RES_NAO_ENCONTRADO);
+    CONFERE(carrinho_alterar(&carrinho, "A1", 10) == RES_OK);
+    CONFERE(primeiro->quantidade == 10); /* Carrinho ainda não baixa estoque. */
+    CONFERE(produto_atualizar(primeiro, "Cafe novo", 300, 2) == RES_OK);
+    CONFERE(carrinho_total_centavos(&carrinho) == 3250);
+    CONFERE(carrinho_alterar(&carrinho, "A1", 0) == RES_OK);
+    CONFERE(!carrinho_contem(&carrinho, primeiro) && carrinho.inicio->produto == segundo);
+    CONFERE(carrinho_remover(&carrinho, "B2") == RES_OK && carrinho_vazio(&carrinho));
+    CONFERE(carrinho_remover(&carrinho, "B2") == RES_NAO_ENCONTRADO);
+    primeiro->quantidade = 10000;
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 999) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 1) == RES_INVALIDO);
+    CONFERE(carrinho_alterar(&carrinho, "A1", 1000) == RES_INVALIDO);
+    carrinho_esvaziar(&carrinho);
+    CONFERE(carrinho_vazio(&carrinho) && primeiro->quantidade == 10000);
+    carrinho_esvaziar(&carrinho);
+    free(primeiro); /* Fora de estoque, estes nós são dos próprios testes. */
+    free(segundo);
+}
+
+/* Confere limite de soma, incluindo preço alterado; sem parâmetros ou retorno. */
+static void testar_limite_total(void)
+{
+    Carrinho carrinho;
+    carrinho_iniciar(&carrinho);
+    Produto *primeiro = criar("A1");
+    Produto *segundo = criar("B2");
+    Produto *terceiro = criar("C3");
+    primeiro->quantidade = segundo->quantidade = terceiro->quantidade = 999;
+    primeiro->preco_centavos = segundo->preco_centavos = PRECO_MAXIMO;
+    terceiro->preco_centavos = PRECO_MAXIMO;
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 999) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, segundo, 999) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, terceiro, 150) == RES_INVALIDO);
+    CONFERE(carrinho_buscar(&carrinho, "C3") == NULL);
+    CONFERE(carrinho_adicionar(&carrinho, terceiro, 149) == RES_OK);
+    CONFERE(carrinho_total_centavos(&carrinho) == 2147000000);
+    CONFERE(carrinho_adicionar(&carrinho, terceiro, 1) == RES_INVALIDO);
+    CONFERE(carrinho_alterar(&carrinho, "C3", 150) == RES_INVALIDO);
+    CONFERE(carrinho_buscar(&carrinho, "C3")->quantidade == 149);
+    carrinho_esvaziar(&carrinho);
+    terceiro->preco_centavos = 1;
+    CONFERE(carrinho_adicionar(&carrinho, primeiro, 999) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, segundo, 999) == RES_OK);
+    CONFERE(carrinho_adicionar(&carrinho, terceiro, 999) == RES_OK);
+    CONFERE(produto_atualizar(terceiro, "Preco maior", PRECO_MAXIMO, 0) == RES_OK);
+    CONFERE(carrinho_total_centavos(&carrinho) == INT_MAX);
+    CONFERE(carrinho_alterar(&carrinho, "C3", 149) == RES_OK);
+    CONFERE(carrinho_total_centavos(&carrinho) == 2147000000);
+    carrinho_esvaziar(&carrinho);
+    free(primeiro);
+    free(segundo);
+    free(terceiro);
+}
+
+/* Exercita conversão, cópia histórica, LIFO e guloso; sem entrada ou retorno. */
+static void testar_vendas(void)
+{
+    FormaPagamento forma = PAGAMENTO_PIX;
+    CONFERE(forma_pagamento_de_texto("dinheiro", &forma) == RES_OK && forma == PAGAMENTO_DINHEIRO);
+    CONFERE(forma_pagamento_de_texto("cartao", &forma) == RES_OK && forma == PAGAMENTO_CARTAO);
+    CONFERE(forma_pagamento_de_texto("pix", &forma) == RES_OK && forma == PAGAMENTO_PIX);
+    CONFERE(forma_pagamento_de_texto("cheque", &forma) == RES_INVALIDO && forma == PAGAMENTO_PIX);
+    CONFERE(forma_pagamento_de_texto(NULL, &forma) == RES_INVALIDO);
+    CONFERE(forma_pagamento_de_texto("pix", NULL) == RES_INVALIDO);
+    CONFERE(strcmp(forma_pagamento_texto(PAGAMENTO_DINHEIRO), "dinheiro") == 0);
+    CONFERE(strcmp(forma_pagamento_texto(PAGAMENTO_CARTAO), "cartao") == 0);
+    CONFERE(strcmp(forma_pagamento_texto(PAGAMENTO_PIX), "pix") == 0);
+    Carrinho carrinho;
+    carrinho_iniciar(&carrinho);
+    Produto *produto = criar("A1");
+    CONFERE(carrinho_adicionar(&carrinho, produto, 2) == RES_OK);
+    PilhaVendas pilha;
+    pilha_iniciar(&pilha);
+    CONFERE(pilha_topo(&pilha) == NULL && pilha.proximo_id == 1);
+    Venda *primeira = venda_criar(pilha.proximo_id, &carrinho, PAGAMENTO_DINHEIRO, 1000);
+    CONFERE(primeira != NULL && primeira->qtd_itens == 1);
+    CONFERE(primeira->total_centavos == 500 && primeira->troco_centavos == 500);
+    CONFERE(primeira->id == 1 && primeira->data > 0 && primeira->abaixo == NULL);
+    pilha_empilhar(&pilha, primeira);
+    CONFERE(pilha.proximo_id == 2);
+    CONFERE(produto_atualizar(produto, "Novo", 400, 2) == RES_OK);
+    CONFERE(strcmp(primeira->itens[0].nome, "Cafe") == 0);
+    CONFERE(strcmp(primeira->itens[0].codigo, "A1") == 0);
+    CONFERE(primeira->itens[0].preco_centavos == 250 && primeira->itens[0].quantidade == 2);
+    Venda *segunda = venda_criar(pilha.proximo_id, &carrinho, PAGAMENTO_CARTAO, 0);
+    CONFERE(segunda != NULL && segunda->total_centavos == 800);
+    CONFERE(segunda->recebido_centavos == 800 && segunda->troco_centavos == 0);
+    pilha_empilhar(&pilha, segunda);
+    CONFERE(pilha_topo(&pilha) == segunda && segunda->abaixo == primeira);
+    CONFERE(pilha.tamanho == 2 && pilha.proximo_id == 3 && pilha_total_vendido(&pilha) == 1300);
+    carrinho_esvaziar(&carrinho);
+    free(produto); /* As vendas continuam válidas sem o produto original. */
+    CONFERE(primeira->itens[0].preco_centavos == 250);
+    pilha_liberar(&pilha);
+    CONFERE(pilha.topo == NULL && pilha.tamanho == 0 && pilha.proximo_id == 1);
+    pilha_liberar(&pilha);
+    int quantidades[QTD_VALORES_TROCO];
+    const int esperados[] = {20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1};
+    troco_decompor(38891, quantidades);
+    int soma = 0;
+    for (int i = 0; i < QTD_VALORES_TROCO; ++i) {
+        CONFERE(VALORES_TROCO[i] == esperados[i] && quantidades[i] == 1);
+        soma += VALORES_TROCO[i] * quantidades[i];
+    }
+    CONFERE(soma == 38891);
+    troco_decompor(0, quantidades);
+    for (int i = 0; i < QTD_VALORES_TROCO; ++i) {
+        CONFERE(quantidades[i] == 0);
+    }
+    troco_decompor(603, quantidades);
+    CONFERE(quantidades[5] == 1 && quantidades[7] == 1 && quantidades[12] == 3);
+}
+
+/* Confere retenção e cópia da fila após várias voltas; sem entrada ou retorno. */
+static void testar_movimentos(void)
+{
+    FilaMovimentos fila;
+    fila_iniciar(&fila);
+    CONFERE(fila.inicio == 0 && fila.quantidade == 0);
+    CONFERE(fila_obter_recente(&fila, 0) == NULL);
+    Produto *produto = criar("A1");
+    for (int i = 1; i <= 123; ++i) {
+        fila_registrar(&fila, MOV_ENTRADA, produto, i);
+    }
+    CONFERE(fila.quantidade == 50 && fila.inicio == 23);
+    for (int i = 0; i < 50; ++i) {
+        const Movimento *movimento = fila_obter_recente(&fila, i);
+        CONFERE(movimento != NULL && movimento->quantidade == 123 - i);
+        CONFERE(movimento->tipo == MOV_ENTRADA && movimento->data > 0);
+    }
+    CONFERE(fila_obter_recente(&fila, -1) == NULL && fila_obter_recente(&fila, 50) == NULL);
+    CONFERE(produto_atualizar(produto, "Alterado", 1, 0) == RES_OK);
+    free(produto); /* O registro deve guardar cópia, sem referência pendurada. */
+    CONFERE(strcmp(fila_obter_recente(&fila, 0)->nome, "Cafe") == 0);
+    CONFERE(strcmp(fila_obter_recente(&fila, 0)->codigo, "A1") == 0);
+    const char *nomes[] = {"cadastro", "entrada", "saida", "venda", "remocao"};
+    for (int i = MOV_CADASTRO; i <= MOV_REMOCAO; ++i) {
+        CONFERE(strcmp(tipo_movimento_texto((TipoMovimento)i), nomes[i]) == 0);
+    }
+}
+
 /* Executa os cenários e devolve sucesso ao sistema operacional. */
 int main(void)
 {
     testar_produto();
     testar_estoque();
+    testar_carrinho();
+    testar_limite_total();
+    testar_vendas();
+    testar_movimentos();
     printf("Modelos: %d verificacoes passaram.\n", verificacoes);
     return EXIT_SUCCESS;
 }

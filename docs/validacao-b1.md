@@ -34,4 +34,6 @@ git diff --check
 
 ## Revisão e limites
 
-Aguardando revisão independente do QA. Sem push, remoto ou merge; nenhum servidor ou emulador foi iniciado. HTTP/view/controller e persistência não foram implementados nesta fatia. Os binários de validação ficam em `api/build/`, ignorados pelo Git e removíveis com `make -C api clean`.
+**QA: APROVADA**, revisão independente de `baf16b2` em 2026-12-07: repetiu compilação limpa, 368 + 20 verificações, sanitizadores, `leaks` nos dois binários e análise estática de cada `.c`, todos com saída 0. O QA também confirmou headers intactos, ausência do trailer e Git limpo. Não houve teste fora deste Mac.
+
+Sem push, remoto ou merge; nenhum servidor ou emulador foi iniciado. HTTP/view/controller e persistência não foram implementados nesta fatia. Os binários de validação ficam em `api/build/`, ignorados pelo Git e removíveis com `make -C api clean`.

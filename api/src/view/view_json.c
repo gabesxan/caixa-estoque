@@ -1,36 +1,53 @@
-/* view_json.c — VIEW do MVC: converte dados do model em JSON escapado.
- * Cada texto pertence à Resposta; modelos são somente consultados. */
+/* view_json.c — VIEW do MVC: transforma dados do model em JSON.
+ *
+ * Papel no MVC: é a última camada antes da rede. Recebe os dados do model e
+ * escreve texto JSON num Texto (buffer dinâmico). Não decide regra de negócio
+ * e não altera nada: só LÊ os modelos. Por isso as funções recebem ponteiros
+ * "const" (somente leitura) para os dados do model.
+ *
+ * Como escrevemos JSON sem biblioteca: é só texto. Cada função anexa pedaços
+ * (chaves, nomes de campos, valores) no buffer, com texto_anexar e
+ * texto_formatar. Strings vindas do usuário passam por texto_anexar_json_string,
+ * que escapa aspas e barras, para não quebrar o JSON. */
 #include "view_json.h"
 
-/* Anexa campos comuns de produto/item ao texto; recebe cópias ou referências. */
+/* Escreve os campos comuns de produto e item: codigo, nome, preço e quantidade.
+ * Usada por produtos, itens do carrinho e itens de venda, para manter o mesmo
+ * formato em todos os lugares. Não devolve valor. */
 static void identidade(Texto *texto, const char *codigo, const char *nome, int preco, int quantidade)
 {
     texto_anexar(texto, "\"codigo\":");
-    texto_anexar_json_string(texto, codigo);
+    texto_anexar_json_string(texto, codigo); /* Coloca aspas e escapa o texto. */
     texto_anexar(texto, ",\"nome\":");
     texto_anexar_json_string(texto, nome);
     texto_formatar(texto, ",\"preco_centavos\":%d,\"quantidade\":%d", preco, quantidade);
 }
 
-/* Serializa produto recebido no buffer, incluindo alerta booleano; sem retorno. */
+/* Escreve um produto como objeto JSON, com o campo "estoque_baixo" (true/false)
+ * calculado pelo model. Não devolve valor. */
 void view_produto(Texto *texto, const Produto *produto)
 {
     texto_anexar(texto, "{");
     identidade(texto, produto->codigo, produto->nome, produto->preco_centavos, produto->quantidade);
+    /* Operador ?: escolhe a palavra "true" ou "false" para o JSON. */
     texto_formatar(texto, ",\"estoque_minimo\":%d,\"estoque_baixo\":%s}",
                    produto->estoque_minimo, produto_estoque_baixo(produto) ? "true" : "false");
 }
 
-/* Serializa carrinho recebido com preços atuais e totais; sem retorno. */
+/* Escreve o carrinho inteiro: a lista de itens e os totais. Cada item mostra o
+ * subtotal (preço x quantidade) e "disponivel", o estoque atual do produto,
+ * para o front saber se pode aumentar a quantidade. Não devolve valor. */
 void view_carrinho(Texto *texto, const Carrinho *carrinho)
 {
     texto_anexar(texto, "{\"itens\":[");
-    int primeiro = 1;
+    int primeiro = 1; /* Controla a vírgula: não põe antes do primeiro item. */
+    /* A lista do carrinho é percorrida do início ao fim com um ponteiro. */
     for (const ItemCarrinho *item = carrinho->inicio; item != NULL; item = item->proximo) {
         texto_anexar(texto, primeiro ? "{" : ",{");
         primeiro = 0;
         const Produto *produto = item->produto; /* Endereço emprestado do estoque. */
         identidade(texto, produto->codigo, produto->nome, produto->preco_centavos, item->quantidade);
+        /* (long long) antes da multiplicação: preço x quantidade pode passar de int. */
         texto_formatar(texto, ",\"subtotal_centavos\":%lld,\"disponivel\":%d}",
                        (long long)produto->preco_centavos * item->quantidade, produto->quantidade);
     }
@@ -38,12 +55,14 @@ void view_carrinho(Texto *texto, const Carrinho *carrinho)
                    carrinho_total_centavos(carrinho), carrinho_total_unidades(carrinho));
 }
 
-/* Serializa venda histórica e somente denominações usadas no troco; sem retorno. */
+/* Escreve uma venda já fechada: forma, itens, valores e o troco separado em
+ * notas e moedas. Só aparecem as denominações usadas no troco (quantidade > 0). */
 void view_venda(Texto *texto, const Venda *venda)
 {
     texto_formatar(texto, "{\"id\":%d,\"data\":%lld,\"forma\":", venda->id, (long long)venda->data);
     texto_anexar_json_string(texto, forma_pagamento_texto(venda->forma));
     texto_anexar(texto, ",\"itens\":[");
+    /* Itens da venda: "venda->itens" é um vetor dinâmico (posição = índice). */
     for (int i = 0; i < venda->qtd_itens; ++i) {
         const ItemVenda *item = &venda->itens[i]; /* Posição do vetor pertencente à venda. */
         texto_anexar(texto, i == 0 ? "{" : ",{");
@@ -53,11 +72,13 @@ void view_venda(Texto *texto, const Venda *venda)
     texto_formatar(texto, "],\"total_centavos\":%d,\"recebido_centavos\":%d,"
                    "\"troco_centavos\":%d,\"troco_detalhado\":[", venda->total_centavos,
                    venda->recebido_centavos, venda->troco_centavos);
+    /* O troco é decomposto em cédulas/moedas pelo model (algoritmo guloso).
+     * "quantidades[i]" diz quantas unidades de VALORES_TROCO[i] entram no troco. */
     int quantidades[QTD_VALORES_TROCO];
     troco_decompor(venda->troco_centavos, quantidades);
     int primeiro = 1;
     for (int i = 0; i < QTD_VALORES_TROCO; ++i) {
-        if (quantidades[i] == 0) continue;
+        if (quantidades[i] == 0) continue; /* Não mostra denominações não usadas. */
         texto_formatar(texto, "%s{\"valor_centavos\":%d,\"quantidade\":%d}",
                        primeiro ? "" : ",", VALORES_TROCO[i], quantidades[i]);
         primeiro = 0;
@@ -65,7 +86,9 @@ void view_venda(Texto *texto, const Venda *venda)
     texto_anexar(texto, "]}");
 }
 
-/* Serializa cópia de movimento recebida no buffer; sem retorno. */
+/* Escreve uma movimentação do estoque (cadastro, entrada, saída, venda ou
+ * remoção). Recebe um ponteiro para o registro guardado na fila; só lê,
+ * não altera a fila. */
 void view_movimento(Texto *texto, const Movimento *movimento)
 {
     texto_anexar(texto, "{\"tipo\":");
@@ -77,7 +100,8 @@ void view_movimento(Texto *texto, const Movimento *movimento)
     texto_formatar(texto, ",\"quantidade\":%d,\"data\":%lld}", movimento->quantidade, (long long)movimento->data);
 }
 
-/* Consulta contexto recebido e escreve indicadores agregados; sem retorno. */
+/* Escreve o resumo do sistema. Os números são calculados pelo model: a view
+ * só pega os valores e formata. "contexto" é lido apenas. */
 void view_resumo(Texto *texto, const Contexto *contexto)
 {
     texto_formatar(texto, "{\"total_produtos\":%d,\"produtos_estoque_baixo\":%d,"
@@ -87,7 +111,9 @@ void view_resumo(Texto *texto, const Contexto *contexto)
                    pilha_total_vendido(&contexto->vendas));
 }
 
-/* Substitui corpo/status pelo erro recebido; usa escape para código e mensagem. */
+/* Troca a resposta por um erro JSON: {"erro": "mensagem", "codigo": "CODIGO"}.
+ * Antes de escrever, libera o corpo anterior, porque pode ter restos de uma
+ * resposta parcial. "status" é o código HTTP (400, 404...). Não devolve valor. */
 void view_erro_http(Resposta *resposta, int status, const char *codigo, const char *mensagem)
 {
     texto_liberar(&resposta->corpo);
@@ -99,7 +125,10 @@ void view_erro_http(Resposta *resposta, int status, const char *codigo, const ch
     texto_anexar(&resposta->corpo, "}");
 }
 
-/* Traduz resultado de domínio segundo a tabela do contrato; sem retorno. */
+/* Traduz um Resultado do model em status HTTP + código de erro, conforme a
+ * tabela do contrato da API. É o único lugar que faz essa conversão, para o
+ * mesmo erro ter sempre o mesmo status. "default" cobre valores desconhecidos
+ * e SEM_MEMORIA. Não devolve valor. */
 void view_erro(Resposta *resposta, Resultado resultado)
 {
     int status;

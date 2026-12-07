@@ -1,26 +1,41 @@
-/* controller_estoque.c — CONTROLLER do MVC: lê campos, chama model e view.
- * A lista continua dona dos produtos; o controller não libera nós inseridos. */
+/* controller_estoque.c — CONTROLLER do estoque: lê campos, chama model e view.
+ *
+ * Papel no MVC: é a ponte entre o HTTP e o model do estoque. Lê e valida os
+ * campos do pedido (formulário e query), chama as regras do model e escreve
+ * a resposta pela view. Não guarda regra de negócio própria.
+ *
+ * A lista continua dona dos produtos: o controller NÃO libera nós inseridos,
+ * exceto no caso de recusa em produto_cadastrar (ainda somos donos do nó). */
 #include <stdlib.h>
 #include <string.h>
 #include "controller_estoque.h"
 #include "http/formulario.h"
 #include "view/view_json.h"
 
+/* Dados dos filtros da listagem, passados como "contexto genérico" (void *).
+ * "busca" é o texto para procurar (NULL ou vazio = sem busca) e "baixo"
+ * indica se queremos só os produtos com estoque baixo (1) ou não (0). */
 typedef struct {
     const char *busca;
     int baixo;
 } Filtros;
 
-/* Combina os filtros de model recebidos pelo contexto; retorna 1 se ambos aceitam. */
+/* Função de filtro combinada: um produto só passa se as DUAS condições forem
+ * verdadeiras. Ela é um FiltroProduto (ponteiro para função) do model, então
+ * pode ser passada a quem souber usar um filtro, sem saber qual é.
+ * "contexto" chega como void * e aqui voltamos ao tipo Filtros (cast implícito). */
 static int filtrar_combinado(const Produto *produto, const void *contexto)
 {
     const Filtros *filtros = contexto; /* Recupera o tipo do contexto genérico. */
+    /* Escolhemos os filtros por ponteiro: a variável recebe o endereço da função
+     * e a chamada "busca(...)" executa essa função. */
     FiltroProduto busca = filtro_busca;
     FiltroProduto baixo = filtros->baixo ? filtro_estoque_baixo : filtro_todos;
     return busca(produto, filtros->busca) && baixo(produto, NULL);
 }
 
-/* Busca código recebido; devolve nó emprestado ou NULL após escrever erro. */
+/* Procura o produto pelo código. Se não achar, escreve o erro 404 na resposta.
+ * Retorno: o endereço do produto (que continua dono da lista), ou NULL. */
 static Produto *buscar(Contexto *contexto, const char *codigo, Resposta *resposta)
 {
     Produto *produto = estoque_buscar(&contexto->estoque, codigo);
@@ -28,7 +43,10 @@ static Produto *buscar(Contexto *contexto, const char *codigo, Resposta *respost
     return produto;
 }
 
-/* Lê query opcional e serializa produtos aceitos por ponteiro para filtro; sem retorno. */
+/* GET /api/produtos: lista os produtos, com filtros opcionais na query.
+ *   ?busca=texto  → nome ou código contendo o texto (sem diferenciar maiúsculas);
+ *   ?baixo=1      → só produtos com estoque baixo (0 ou ausente = todos).
+ * Valor de "baixo" diferente de 0 ou 1 é erro 400. */
 void produtos_listar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)parametro;
@@ -41,19 +59,21 @@ void produtos_listar(Contexto *contexto, const Requisicao *requisicao, Resposta 
         view_erro(resposta, RES_INVALIDO);
         return;
     }
-    Filtros filtros = {busca, strcmp(baixo, "1") == 0};
+    Filtros filtros = {busca, strcmp(baixo, "1") == 0}; /* Monta o contexto dos filtros. */
     FiltroProduto aceitar = filtrar_combinado; /* A decisão de filtro é uma função. */
     int quantidade = 0;
     texto_anexar(&resposta->corpo, "{\"produtos\":[");
+    /* Percorre a lista ligada do início ao fim: produto->proximo avança um nó. */
     for (const Produto *produto = contexto->estoque.inicio; produto != NULL; produto = produto->proximo) {
-        if (!aceitar(produto, &filtros)) continue;
+        if (!aceitar(produto, &filtros)) continue; /* Pula quem não passa no filtro. */
         if (quantidade++ > 0) texto_anexar(&resposta->corpo, ",");
         view_produto(&resposta->corpo, produto);
     }
     texto_formatar(&resposta->corpo, "],\"total\":%d}", quantidade);
 }
 
-/* Consulta produto pelo parâmetro da rota e escreve JSON ou erro; sem retorno. */
+/* GET /api/produtos/:codigo: devolve um produto pelo código da URL.
+ * "parametro" é o código já extraído pelo roteador. */
 void produto_obter(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao;
@@ -61,7 +81,11 @@ void produto_obter(Contexto *contexto, const Requisicao *requisicao, Resposta *r
     if (produto != NULL) view_produto(&resposta->corpo, produto);
 }
 
-/* Valida corpo, cria e insere nó, salva cópia e registra cadastro; sem retorno. */
+/* POST /api/produtos: cadastra um produto novo.
+ * Campos: codigo, nome, preco_centavos, quantidade e estoque_minimo.
+ * Fluxo: ler e validar → criar o nó com malloc → inserir na lista ordenada
+ * → registrar o cadastro na fila de movimentos → salvar o CSV → responder 201.
+ * Se a inserção recusar (código repetido), liberamos o nó que criamos. */
 void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)parametro;
@@ -76,6 +100,7 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* malloc dentro de produto_criar: pode devolver NULL se a memória acabou. */
     Produto *novo = produto_criar(codigo, nome, preco, quantidade, minimo);
     if (novo == NULL) {
         view_erro(resposta, RES_SEM_MEMORIA);
@@ -89,11 +114,13 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
     }
     fila_registrar(&contexto->movimentos, MOV_CADASTRO, novo, quantidade);
     contexto_salvar(contexto);
-    resposta->status = 201;
+    resposta->status = 201; /* 201 Created: recurso novo criado. */
     view_produto(&resposta->corpo, novo);
 }
 
-/* Lê campos editáveis da requisição e delega validação ao model; sem retorno. */
+/* PUT /api/produtos/:codigo: altera nome, preço e estoque mínimo.
+ * O código e a quantidade NÃO mudam aqui (quantidade só muda por entrada/saída).
+ * O model valida os novos valores; se estiverem errados, nada é alterado. */
 void produto_editar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     Produto *produto = buscar(contexto, parametro, resposta);
@@ -112,7 +139,11 @@ void produto_editar(Contexto *contexto, const Requisicao *requisicao, Resposta *
     view_produto(&resposta->corpo, produto);
 }
 
-/* Protege referência do carrinho antes de remover código; registra cópia e salva. */
+/* DELETE /api/produtos/:codigo: remove um produto do estoque.
+ * Antes, confere se ele está no carrinho: se estiver, recusa (EM_USO), para
+ * que o carrinho nunca aponte para memória já liberada. Depois copia os dados
+ * do produto, porque o nó será liberado e a fila de movimentos precisa dos
+ * campos. Por fim registra a remoção e salva o CSV. */
 void produto_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao;
@@ -130,7 +161,10 @@ void produto_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta 
     texto_anexar(&resposta->corpo, "{\"mensagem\":\"Produto removido\"}");
 }
 
-/* Traduz quantidade e tipo em entrada/saída de model; salva e serializa resultado. */
+/* Função comum às rotas de entrada e saída de estoque: lê a quantidade,
+ * chama a operação do model (entrada soma, saída subtrai), registra na fila
+ * de movimentos, salva e responde com o produto atualizado.
+ * "tipo" escolhe a operação: MOV_ENTRADA ou MOV_SAIDA. Não devolve valor. */
 static void movimentar(Contexto *contexto, const Requisicao *requisicao,
                        Resposta *resposta, const char *codigo, TipoMovimento tipo)
 {
@@ -141,6 +175,7 @@ static void movimentar(Contexto *contexto, const Requisicao *requisicao,
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* Operador ?: escolhe qual função do model chamar. */
     Resultado resultado = tipo == MOV_ENTRADA ? produto_entrada(produto, quantidade) : produto_saida(produto, quantidade);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
     fila_registrar(&contexto->movimentos, tipo, produto, quantidade);
@@ -148,19 +183,21 @@ static void movimentar(Contexto *contexto, const Requisicao *requisicao,
     view_produto(&resposta->corpo, produto);
 }
 
-/* Delega entrada do código/quantidade recebidos; sem retorno. */
+/* POST /api/produtos/:codigo/entrada: soma unidades ao estoque (chegou mercadoria). */
 void produto_receber(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     movimentar(contexto, requisicao, resposta, parametro, MOV_ENTRADA);
 }
 
-/* Delega saída do código/quantidade recebidos; sem retorno. */
+/* POST /api/produtos/:codigo/saida: subtrai unidades (perda, avaria, etc.). */
 void produto_retirar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     movimentar(contexto, requisicao, resposta, parametro, MOV_SAIDA);
 }
 
-/* Consulta fila do contexto em ordem recente e escreve coleção; sem retorno. */
+/* GET /api/movimentacoes: lista as movimentações, da mais recente para a mais
+ * antiga. A fila é circular: "fila_obter_recente(i)" calcula a posição do
+ * i-ésimo item mais novo dentro do vetor, dando a volta quando preciso. */
 void movimentos_listar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao; (void)parametro;
@@ -172,7 +209,8 @@ void movimentos_listar(Contexto *contexto, const Requisicao *requisicao, Respost
     texto_anexar(&resposta->corpo, "]}");
 }
 
-/* Delega resumo do contexto à view; requisição/parâmetro não são usados. */
+/* GET /api/resumo: indicadores agregados (total de produtos, estoque baixo,
+ * valor do estoque, vendas e faturamento). O cálculo é do model; a view só formata. */
 void resumo_obter(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao; (void)parametro;

@@ -1,23 +1,36 @@
-/* controller_caixa.c — CONTROLLER: traduz campos HTTP sem duplicar regras do model. */
+/* controller_caixa.c — CONTROLLER do caixa de autoatendimento.
+ *
+ * Papel no MVC: recebe o pedido já roteado, lê os campos do formulário,
+ * chama o MODEL (carrinho, caixa, pilha de vendas) e pede à VIEW o JSON.
+ * Traduz texto em tipos e resultado em resposta HTTP. A regra de negócio
+ * (estoque, troco, total) fica no model, não aqui.
+ *
+ * Cada função segue o mesmo roteiro: 1) ler e validar os campos;
+ * 2) chamar o model; 3) responder com a view. */
 #include "controller_caixa.h"
 #include "http/formulario.h"
 #include "view/view_json.h"
 
-/* Escreve erro ou carrinho atual a partir do resultado recebido; sem retorno. */
+/* Escreve a resposta do carrinho: se o resultado for erro, escreve o erro
+ * com o status certo; senão escreve o carrinho atual. Não devolve valor. */
 static void responder_carrinho(Contexto *contexto, Resposta *resposta, Resultado resultado)
 {
     if (resultado != RES_OK) view_erro(resposta, resultado);
     else view_carrinho(&resposta->corpo, &contexto->carrinho);
 }
 
-/* Consulta carrinho do contexto; requisição/parâmetro ignorados, sem retorno. */
+/* GET /api/carrinho: devolve o carrinho atual. Os parâmetros não são usados:
+ * o "(void)" avisa o compilador que eles foram ignorados de propósito. */
 void carrinho_obter(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao; (void)parametro;
     responder_carrinho(contexto, resposta, RES_OK);
 }
 
-/* Lê código e quantidade opcional (1), busca produto e inclui referência; sem retorno. */
+/* POST /api/carrinho/itens: adiciona um produto ao carrinho.
+ * Campos: "codigo" (obrigatório) e "quantidade" (opcional, padrão 1).
+ * Procuramos o produto no estoque e o carrinho guarda só um PONTEIRO para ele
+ * (sem copiar). Por isso o carrinho não libera produtos. */
 void carrinho_incluir(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)parametro;
@@ -28,12 +41,14 @@ void carrinho_incluir(Contexto *contexto, const Requisicao *requisicao, Resposta
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* estoque_buscar devolve o endereço do produto dentro da lista, ou NULL. */
     Produto *produto = estoque_buscar(&contexto->estoque, codigo);
     Resultado resultado = produto == NULL ? RES_NAO_ENCONTRADO : carrinho_adicionar(&contexto->carrinho, produto, quantidade);
     responder_carrinho(contexto, resposta, resultado);
 }
 
-/* Lê quantidade obrigatória e troca a quantidade do código recebido; sem retorno. */
+/* PUT /api/carrinho/itens/:codigo: troca a quantidade de um item do carrinho.
+ * "parametro" é o código que veio na URL. Quantidade 0 remove o item (regra do model). */
 void carrinho_editar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     int quantidade;
@@ -42,14 +57,16 @@ void carrinho_editar(Contexto *contexto, const Requisicao *requisicao, Resposta 
     responder_carrinho(contexto, resposta, resultado);
 }
 
-/* Remove somente item do código recebido, preservando produto; sem retorno. */
+/* DELETE /api/carrinho/itens/:codigo: tira um item do carrinho.
+ * Só mexe no carrinho: o produto continua no estoque, intacto. */
 void carrinho_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao;
     responder_carrinho(contexto, resposta, carrinho_remover(&contexto->carrinho, parametro));
 }
 
-/* Esvazia carrinho, sem baixar estoque; requisição/parâmetro ignorados. */
+/* DELETE /api/carrinho: cancela a compra inteira. Esvazia o carrinho sem
+ * baixar o estoque, porque a baixa só acontece no pagamento. */
 void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao; (void)parametro;
@@ -57,7 +74,11 @@ void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Respost
     responder_carrinho(contexto, resposta, RES_OK);
 }
 
-/* Traduz forma/recebido, chama regra atômica de compra e salva estoque; sem retorno. */
+/* POST /api/carrinho/pagamento: finaliza a compra.
+ * Campos: "forma" (dinheiro, cartao ou pix) e "recebido_centavos".
+ * "recebido_centavos" é obrigatório só em dinheiro, porque é ele que gera o
+ * troco. Em cartão e pix o campo é opcional e vale 0.
+ * Se o pagamento der certo: 201 com a venda, e salvamos o estoque no CSV. */
 void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)parametro;
@@ -70,23 +91,27 @@ void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* "venda" é um ponteiro de saída: o model preenche com a venda criada. */
     const Venda *venda = NULL;
     Resultado resultado = caixa_finalizar(&contexto->carrinho, &contexto->vendas,
                                           &contexto->movimentos, forma, recebido, &venda);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
-    contexto_salvar(contexto);
-    resposta->status = 201;
+    contexto_salvar(contexto); /* A baixa de estoque precisa ir para o disco. */
+    resposta->status = 201;    /* 201 Created: uma venda nova foi registrada. */
     view_venda(&resposta->corpo, venda);
 }
 
-/* Escreve até 20 vendas do topo da pilha; total informa tamanho completo do histórico. */
+/* GET /api/vendas: lista as vendas mais recentes, no máximo 20.
+ * A pilha guarda a venda mais nova no topo. Descemos por "abaixo" (o próximo
+ * elemento, mais antigo), parando em 20. "total" informa quantas vendas
+ * existem no histórico completo, mesmo que só 20 sejam mostradas. */
 void vendas_listar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao; (void)parametro;
     texto_anexar(&resposta->corpo, "{\"vendas\":[");
     int quantidade = 0;
     for (const Venda *venda = contexto->vendas.topo; venda != NULL && quantidade < 20; venda = venda->abaixo) {
-        if (quantidade++ > 0) texto_anexar(&resposta->corpo, ",");
+        if (quantidade++ > 0) texto_anexar(&resposta->corpo, ","); /* Vírgula entre itens, não antes do primeiro. */
         view_venda(&resposta->corpo, venda);
     }
     texto_formatar(&resposta->corpo, "],\"total\":%d}", contexto->vendas.tamanho);

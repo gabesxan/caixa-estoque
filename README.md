@@ -1,0 +1,117 @@
+# Bip! — Caixa de autoatendimento e Estoque
+
+Projeto didático para a disciplina de **Estrutura de Dados**: um totem de autoatendimento de mercadinho e uma área de estoque para o gerente.
+
+- **API em C** (C11, sem bibliotecas externas), organizada em **MVC**, usando **ponteiros** e as estruturas clássicas: lista encadeada ordenada, pilha, fila circular, vetor dinâmico e ponteiro para função.
+- **Front-end em React + TypeScript**, também organizado em MVC.
+- Todo o código está **comentado em português**.
+
+![Totem com itens no cupom](docs/imagens/f1-totem-caixa-desktop-1366.png)
+
+## Sumário da documentação
+
+| Documento | O que explica |
+|---|---|
+| [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md) | Cada estrutura de dados, onde está no código, por que foi usada e o custo das operações, com diagramas |
+| [docs/fluxogramas.md](docs/fluxogramas.md) | Arquitetura MVC, caminho de uma requisição, fluxo do totem, finalização da compra, fluxo do estoque e ciclo de memória |
+| [docs/contrato-api.md](docs/contrato-api.md) | Todas as rotas, formatos de entrada e saída e códigos de erro |
+| [docs/execucao-api.md](docs/execucao-api.md) | Como compilar, rodar e testar a API; limites do servidor |
+| [docs/direcao-visual.md](docs/direcao-visual.md) | Identidade visual (cores, fontes, tom dos textos, animações) |
+| [docs/telas.md](docs/telas.md) | Galeria com todas as telas |
+| [web/README.md](web/README.md) | Detalhes do front-end |
+
+## Como rodar
+
+Requisitos: um compilador C (`cc`/`gcc`/`clang`) com `make`, e Node.js 22 ou mais novo.
+
+```sh
+# 1) API em C — terminal 1
+make -C api run              # compila e sobe em http://127.0.0.1:8080
+
+# 2) Front-end — terminal 2
+cd web
+npm install
+npm run dev                  # abre em http://localhost:5173
+```
+
+- **Totem:** `http://localhost:5173/`
+- **Gerente (estoque):** `http://localhost:5173/gerente` (ou o botão "Gerente" no canto do totem)
+
+Pare a API com `Ctrl+C`: ela salva o estoque em `api/data/produtos.csv` e libera toda a memória antes de sair.
+
+> Dica: para não alterar o arquivo de exemplo do repositório, rode com uma cópia:
+> `cp api/data/produtos.csv /tmp/produtos.csv && ./api/build/caixa-api 8080 /tmp/produtos.csv`
+
+## Testes
+
+```sh
+make -C api test        # testes das estruturas, da persistência, do texto e do HTTP
+make -C api sanitize    # os mesmos testes com AddressSanitizer e UndefinedBehaviorSanitizer
+make -C api test-api    # sobe a API de verdade e chama todas as rotas com curl
+
+cd web
+npm run test            # Vitest + Testing Library
+npm run lint && npm run typecheck && npm run build
+```
+
+## Organização (MVC dos dois lados)
+
+```text
+api/
+├── Makefile
+├── data/produtos.csv            # estoque de exemplo (13 produtos)
+├── src/
+│   ├── main.c                   # inicia o Contexto, carrega o CSV, roda o servidor
+│   ├── model/                   # MODEL: regras e estruturas de dados (não sabe que existe HTTP)
+│   │   ├── produto.{h,c}        #   lista encadeada ordenada (estoque) + filtros
+│   │   ├── carrinho.{h,c}       #   lista de itens que APONTAM para produtos do estoque
+│   │   ├── venda.{h,c}          #   venda com vetor dinâmico + pilha de vendas + troco guloso
+│   │   ├── movimentacao.{h,c}   #   fila circular das últimas 50 movimentações
+│   │   ├── caixa.{h,c}          #   finalizar compra (sem baixa parcial)
+│   │   ├── persistencia.{h,c}   #   ler e gravar o CSV
+│   │   └── resultado.{h,c}      #   códigos de retorno (C não tem exceções)
+│   ├── view/                    # VIEW: transforma dados em JSON
+│   │   ├── texto.{h,c}          #   texto que cresce com realloc
+│   │   └── view_json.{h,c}
+│   ├── controller/              # CONTROLLER: requisição -> model -> view
+│   │   ├── contexto.{h,c}       #   estado da aplicação passado por ponteiro
+│   │   ├── controller_caixa.{h,c}
+│   │   └── controller_estoque.{h,c}
+│   └── http/                    # transporte (fora do MVC)
+│       ├── servidor.{h,c}       #   sockets POSIX
+│       ├── roteador.{h,c}       #   tabela de rotas com ponteiro para função
+│       └── formulario.{h,c}     #   lê campos x-www-form-urlencoded
+└── tests/
+
+web/src/
+├── models/        # MODEL: tipos do contrato e funções puras (formatar dinheiro, validar)
+├── services/      # único lugar que faz fetch para a API
+├── controllers/   # CONTROLLER: hooks useCaixa e useEstoque (estado + ações)
+└── views/         # VIEW: páginas e componentes, só apresentação
+```
+
+Mais detalhes e diagramas em [docs/fluxogramas.md](docs/fluxogramas.md).
+
+## Funcionalidades
+
+### Caixa de autoatendimento (totem)
+- Tela inicial "Bora passar as compras?".
+- Passar produto pelo código (campo grande + teclado numérico na tela) ou pela busca por nome com sugestões.
+- Cupom com os itens, quantidade (+ / −), remover item, total e botão Pagar sempre visíveis.
+- Impede passar mais unidades do que há em estoque ("Esgotado na prateleira") e avisa código inexistente.
+- Cancelar a compra.
+- Pagamento em **dinheiro** (com valor recebido, troco e troco separado em cédulas e moedas), **cartão** ou **Pix**.
+- Recibo da compra e volta ao início.
+
+### Estoque (gerente)
+- Resumo: total de produtos, produtos com estoque baixo, valor em estoque, número de vendas e faturamento, com gráfico.
+- Lista de produtos com busca por nome ou código e filtro "só estoque baixo".
+- Cadastrar, editar (nome, preço, estoque mínimo) e remover produto (bloqueado se estiver num carrinho aberto).
+- Entrada e saída de mercadoria.
+- Histórico das últimas 50 movimentações e das últimas vendas.
+- Estoque salvo em arquivo CSV.
+
+## Limites conhecidos (de propósito, para manter simples)
+- Um carrinho só (um totem) e servidor de uma thread.
+- Vendas e movimentações ficam só na memória; somem ao reiniciar a API. O estoque é salvo em CSV.
+- A API escuta só em `127.0.0.1` e não tem login.

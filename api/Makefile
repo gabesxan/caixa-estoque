@@ -6,14 +6,30 @@ HEADERS = $(wildcard src/model/*.h) $(wildcard src/view/*.h) $(wildcard src/http
 TESTES = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 SANITIZADOS = $(patsubst tests/%.c,build/sanitize/%,$(wildcard tests/test_*.c))
 
-.DEFAULT_GOAL := test
-.PHONY: test sanitize clean
+.DEFAULT_GOAL := all
+.PHONY: all run test sanitize test-api clean
+
+all: build/caixa-api
+
+build/caixa-api: src/main.c $(FONTES) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $< $(FONTES) -o $@
+
+build/sanitize/caixa-api: src/main.c $(FONTES) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer $< $(FONTES) -o $@
+
+run: all
+	./build/caixa-api
+
+test-api: all
+	bash tests/test_api.sh
 
 # Cada arquivo de teste tem seu próprio main e gera um executável separado.
 test: $(TESTES)
 	@set -e; for teste in $(TESTES); do ./$$teste; done
 
-sanitize: $(SANITIZADOS)
+sanitize: $(SANITIZADOS) build/sanitize/caixa-api
 	@set -e; for teste in $(SANITIZADOS); do ./$$teste; done
 
 # Apenas este binário troca malloc por um alocador que permite simular falhas.

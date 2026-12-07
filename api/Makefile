@@ -7,7 +7,7 @@ TESTES = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 SANITIZADOS = $(patsubst tests/%.c,build/sanitize/%,$(wildcard tests/test_*.c))
 
 .DEFAULT_GOAL := all
-.PHONY: all run test sanitize test-api clean
+.PHONY: all run test sanitize test-api test-supervisao clean
 
 all: build/caixa-api
 
@@ -22,8 +22,11 @@ build/sanitize/caixa-api: src/main.c $(FONTES) $(HEADERS)
 run: all
 	./build/caixa-api
 
-test-api: all
+test-api: all test-supervisao
 	bash tests/test_api.sh
+
+test-supervisao: all
+	python3 tests/test_supervisao.py
 
 # Cada arquivo de teste tem seu próprio main e gera um executável separado.
 test: $(TESTES)

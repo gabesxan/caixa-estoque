@@ -3,6 +3,10 @@
 # Sempre encerra o próprio processo, inclusive se uma verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# O supervisor cria um grupo próprio: o teto também cobre wait/traps travados.
+if [ "${CAIXA_TESTE_SUPERVISIONADO:-0}" != 1 ]; then
+    exec python3 tests/supervisionar.py "${TEMPO_LIMITE_TESTE_API:-60}" bash tests/test_api.sh
+fi
 pasta=$(mktemp -d)
 servidor=""
 supervisor=""
@@ -11,6 +15,7 @@ binario="$(pwd)/${API_BINARIO:-build/caixa-api}"
 # Libera somente os processos e arquivos deste teste; preserva o resultado original.
 limpar() {
     resultado=$?
+    trap - EXIT INT TERM
     if [ -n "$servidor" ]; then kill -TERM "$servidor" 2>/dev/null || true; fi
     if [ -n "$supervisor" ]; then wait "$supervisor" 2>/dev/null || true; fi
     if [ "$resultado" -ne 0 ]; then cat "$pasta/servidor.log" 2>/dev/null || true; fi
@@ -32,22 +37,26 @@ if [ "${VERIFICAR_LEAKS:-0}" = 1 ]; then
     # leaks precisa iniciar diretamente o binário, sem exec de um shell do sistema.
     PORTA=1 leaks --atExit -- "$binario" "$porta" "$pasta/produtos.csv" >"$pasta/servidor.log" 2>&1 &
 else
-    PORTA=1 /bin/sh -c 'echo $$ > "$1"; shift; exec "$@"' sh \
-        "$pasta/servidor.pid" "$binario" "$porta" "$pasta/produtos.csv" >"$pasta/servidor.log" 2>&1 &
+    PORTA=1 "$binario" "$porta" "$pasta/produtos.csv" >"$pasta/servidor.log" 2>&1 &
 fi
 supervisor=$!
+# $! já é o pid exato: não dependemos de um arquivo publicado pelo processo filho.
+# Antes, a API podia responder ao primeiro curl antes da leitura do arquivo de pid;
+# servidor ficava vazio, e a trap esperava indefinidamente sem sinalizar a API.
+if [ "${VERIFICAR_LEAKS:-0}" != 1 ]; then servidor=$supervisor; fi
 pronto=0
 for tentativa in $(seq 1 100); do
     if [ "${VERIFICAR_LEAKS:-0}" = 1 ]; then
         servidor=$(pgrep -P "$supervisor" || true)
-    elif [ -f "$pasta/servidor.pid" ]; then
-        servidor=$(cat "$pasta/servidor.pid")
     fi
     if ! kill -0 "$supervisor" 2>/dev/null; then break; fi
     if curl -fsS --max-time 1 "http://127.0.0.1:$porta/api/resumo" >/dev/null 2>&1; then pronto=1; break; fi
     sleep 0.05
 done
 test "$pronto" = 1
+if [ "${VERIFICAR_LEAKS:-0}" = 1 ] && [ -z "$servidor" ]; then
+    servidor=$(pgrep -P "$supervisor" || true)
+fi
 test -n "$servidor"
 verificacoes=0
 

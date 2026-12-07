@@ -17,7 +17,9 @@ Data: 2026-12-07. Ambiente verificado: macOS ARM64, compilador Apple Clang, C11 
 
 Sem teste em Linux ou outro sistema operacional; sem integração com o Front-end nesta fatia. Servidor local de uma thread, sem keep-alive/chunked. O timeout é por operação de socket. Falhas de disco preservam sucesso em memória conforme decisão do CTO. Consulte [execucao-api.md](execucao-api.md) para limites e comandos.
 
-Revisão independente do QA: pendente. Sem push ou merge. Os testes encerram todos os servidores que iniciam; binários e relatórios temporários ficam em `api/build/`, ignorados pelo Git.
+**Revisão independente do QA: APROVADA no commit `ff47f9f`, em 2026-12-07.** O QA repetiu `all test`, `test-supervisao`, `test-api` com stdin fechado e `pipefail`, `sanitize` e a rodada completa com `VERIFICAR_LEAKS=1`, todos com saída 0 e zero vazamentos. Confirmou Git limpo e nenhum servidor restante. Front-end e Linux permanecem sem validação nesta fatia.
+
+Sem push ou merge. Os testes encerram todos os servidores que iniciam; binários e relatórios temporários ficam em `api/build/`, ignorados pelo Git.
 
 ## Correção após achado da revisão do CTO
 

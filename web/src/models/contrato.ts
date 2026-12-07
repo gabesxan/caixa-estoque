@@ -4,10 +4,15 @@
 export interface Produto {
   codigo: string
   nome: string
+  /** Preço de VENDA (o que o cliente paga). */
   preco_centavos: number
   quantidade: number
   estoque_minimo: number
   estoque_baixo: boolean
+  /** Custo médio de COMPRA; 0 = não informado. */
+  custo_centavos: number
+  /** Margem em pontos-base (4250 = 42,50%); null quando não há custo. */
+  margem_bp: number | null
 }
 
 export interface RespostaProdutos {
@@ -21,12 +26,16 @@ export interface DadosCadastroProduto {
   preco_centavos: number
   quantidade: number
   estoque_minimo: number
+  /** Opcional: omitido equivale a 0 (não informado). */
+  custo_centavos?: number
 }
 
 export interface DadosEdicaoProduto {
   nome: string
   preco_centavos: number
   estoque_minimo: number
+  /** Opcional: omitido significa "não mudar o custo". */
+  custo_centavos?: number
 }
 
 export interface ItemCarrinho {
@@ -91,7 +100,12 @@ export interface RespostaMovimentacoes {
 export interface ResumoEstoque {
   total_produtos: number
   produtos_estoque_baixo: number
+  /** Soma a PREÇO DE VENDA (quanto o estoque renderia no caixa). */
   valor_estoque_centavos: number
+  /** Soma a CUSTO, só dos produtos com custo informado. */
+  valor_estoque_custo_centavos: number
+  /** Quantos produtos estão sem custo (fora da soma de custo). */
+  produtos_sem_custo: number
   total_vendas: number
   faturamento_centavos: number
 }
@@ -143,6 +157,8 @@ export const RESUMO_VAZIO: ResumoEstoque = {
   total_produtos: 0,
   produtos_estoque_baixo: 0,
   valor_estoque_centavos: 0,
+  valor_estoque_custo_centavos: 0,
+  produtos_sem_custo: 0,
   total_vendas: 0,
   faturamento_centavos: 0,
 }

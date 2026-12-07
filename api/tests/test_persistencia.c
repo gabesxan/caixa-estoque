@@ -191,8 +191,80 @@ static void testar_csv_do_projeto(void)
     estoque_liberar(&estoque);
 }
 
+/* Lê o arquivo inteiro para uma string (cabe nos testes, que são pequenos). */
+static void ler_arquivo(const char *caminho, char *destino, size_t tamanho)
+{
+    FILE *arquivo = fopen(caminho, "r");
+    CONFERE(arquivo != NULL);
+    size_t lidos = fread(destino, 1, tamanho - 1, arquivo);
+    destino[lidos] = '\0';
+    fclose(arquivo);
+}
+
+/* Formato com custo (6 colunas), formato antigo (5 colunas) e ida e volta. */
+static void testar_custo_no_csv(void)
+{
+    char caminho[64];
+    criar_temporario(caminho, sizeof caminho);
+
+    /* 6 colunas: o custo é lido. */
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos\n"
+        "7890001;Cafe;250;10;2;160\n");
+    Estoque novo;
+    estoque_iniciar(&novo);
+    CONFERE(persistencia_carregar(&novo, caminho) == RES_OK);
+    CONFERE(novo.inicio != NULL && novo.inicio->custo_centavos == 160);
+    estoque_liberar(&novo);
+
+    /* 5 colunas (arquivo antigo): carrega e o custo vira 0, sem inventar. */
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo\n"
+        "7890002;Pao;300;5;2\n");
+    Estoque antigo;
+    estoque_iniciar(&antigo);
+    CONFERE(persistencia_carregar(&antigo, caminho) == RES_OK);
+    CONFERE(antigo.tamanho == 1 && antigo.inicio->custo_centavos == 0);
+    estoque_liberar(&antigo);
+
+    /* Custo inválido (texto ou negativo) faz a linha ser recusada. */
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos\n"
+        "7890003;Leite;499;3;1;abc\n"
+        "7890004;Sal;100;1;0;-5\n"
+        "7890005;Suco;500;1;0;250\n");
+    Estoque ruim;
+    estoque_iniciar(&ruim);
+    CONFERE(persistencia_carregar(&ruim, caminho) == RES_OK);
+    CONFERE(ruim.tamanho == 1 && ruim.inicio->custo_centavos == 250);
+    estoque_liberar(&ruim);
+
+    /* Ida e volta: salvar escreve 6 colunas e o custo volta igual. */
+    Estoque original;
+    estoque_iniciar(&original);
+    Produto *produto = produto_criar("7890006", "Cafe", 1259, 10, 4);
+    CONFERE(produto != NULL);
+    CONFERE(produto_definir_custo(produto, 831) == RES_OK);
+    CONFERE(estoque_inserir(&original, produto) == RES_OK);
+    CONFERE(persistencia_salvar(&original, caminho) == RES_OK);
+
+    char conteudo[1024];
+    ler_arquivo(caminho, conteudo, sizeof conteudo);
+    CONFERE(strstr(conteudo, "estoque_minimo;custo_centavos\n") != NULL);
+    CONFERE(strstr(conteudo, "7890006;Cafe;1259;10;4;831\n") != NULL);
+
+    Estoque lido;
+    estoque_iniciar(&lido);
+    CONFERE(persistencia_carregar(&lido, caminho) == RES_OK);
+    CONFERE(lido.inicio != NULL && lido.inicio->custo_centavos == 831);
+    estoque_liberar(&lido);
+    estoque_liberar(&original);
+    remove(caminho);
+}
+
 int main(void)
 {
+    testar_custo_no_csv();
     testar_salvar_e_carregar();
     testar_arquivo_inexistente();
     testar_salvar_em_pasta_inexistente();

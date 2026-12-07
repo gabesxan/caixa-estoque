@@ -34,6 +34,24 @@ static int filtrar_combinado(const Produto *produto, const void *contexto)
     return busca(produto, filtros->busca) && baixo(produto, NULL);
 }
 
+/* Lê o campo "custo_centavos" opcional do corpo do formulário.
+ *   - ausente:  OK, "informado" = 0 (não mexe no custo);
+ *   - presente: confere a faixa; se válido, "informado" = 1 e "custo" recebe o valor;
+ *   - inválido: RES_INVALIDO (texto não numérico ou fora da faixa).
+ * Zero é um custo válido e significa "não informado" dentro do model. */
+static Resultado ler_custo_opcional(const char *corpo, int *custo, int *informado)
+{
+    char texto[32];
+    *custo = 0;
+    *informado = 0;
+    Resultado resultado = formulario_campo(corpo, "custo_centavos", texto, sizeof texto);
+    if (resultado == RES_NAO_ENCONTRADO) return RES_OK; /* campo opcional: nada a fazer */
+    if (resultado != RES_OK || formulario_inteiro(texto, custo) != RES_OK) return RES_INVALIDO;
+    if (produto_validar_custo(*custo) != RES_OK) return RES_INVALIDO;
+    *informado = 1;
+    return RES_OK;
+}
+
 /* Procura o produto pelo código. Se não achar, escreve o erro 404 na resposta.
  * Retorno: o endereço do produto (que continua dono da lista), ou NULL. */
 static Produto *buscar(Contexto *contexto, const char *codigo, Resposta *resposta)
@@ -99,6 +117,13 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* Custo de compra é opcional: ausente vira 0 ("não informado"). */
+    int custo = 0;
+    int custo_informado = 0;
+    if (ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK) {
+        view_erro(resposta, RES_INVALIDO);
+        return;
+    }
     /* O model diz o motivo exato: RES_INVALIDO ou RES_EAN_INVALIDO (DV errado). */
     Resultado validacao = produto_validar(codigo, nome, preco, quantidade, minimo);
     if (validacao != RES_OK) {
@@ -111,6 +136,7 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         view_erro(resposta, RES_SEM_MEMORIA);
         return;
     }
+    novo->custo_centavos = custo; /* 0 quando o cliente não mandou custo */
     Resultado resultado = estoque_inserir(&contexto->estoque, novo);
     if (resultado != RES_OK) {
         free(novo); /* O estoque recusou, portanto ainda somos donos do nó. */
@@ -138,8 +164,16 @@ void produto_editar(Contexto *contexto, const Requisicao *requisicao, Resposta *
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* Custo só é trocado se o cliente mandou o campo; sem ele, fica como está. */
+    int custo = 0;
+    int custo_informado = 0;
+    if (ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK) {
+        view_erro(resposta, RES_INVALIDO);
+        return;
+    }
     Resultado resultado = produto_atualizar(produto, nome, preco, minimo);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
+    if (custo_informado) produto_definir_custo(produto, custo); /* já validado acima */
     contexto_salvar(contexto);
     view_produto(&resposta->corpo, produto);
 }
@@ -180,8 +214,19 @@ static void movimentar(Contexto *contexto, const Requisicao *requisicao,
         view_erro(resposta, RES_INVALIDO);
         return;
     }
-    /* Operador ?: escolhe qual função do model chamar. */
-    Resultado resultado = tipo == MOV_ENTRADA ? produto_entrada(produto, quantidade) : produto_saida(produto, quantidade);
+    /* Só a entrada aceita custo da compra; na saída o custo não muda. */
+    int custo = 0;
+    int custo_informado = 0;
+    if (tipo == MOV_ENTRADA &&
+        ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK) {
+        view_erro(resposta, RES_INVALIDO);
+        return;
+    }
+    /* Operador ?: escolhe qual função do model chamar. Com custo 0 (ausente),
+     * a entrada com custo mantém o custo médio como estava. */
+    Resultado resultado = tipo == MOV_ENTRADA
+        ? produto_entrada_com_custo(produto, quantidade, custo)
+        : produto_saida(produto, quantidade);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
     fila_registrar(&contexto->movimentos, tipo, produto, quantidade);
     contexto_salvar(contexto);

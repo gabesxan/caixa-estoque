@@ -1,0 +1,115 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Produto, ResumoEstoque } from '../models/contrato'
+import { useEstoque } from './useEstoque'
+
+function respostaJson(dados: unknown, status = 200): Response {
+  return new Response(JSON.stringify(dados), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  })
+}
+
+const PRODUTO_AGUA: Produto = {
+  codigo: '7891',
+  nome: 'Água mineral 500ml',
+  preco_centavos: 250,
+  quantidade: 40,
+  estoque_minimo: 10,
+  estoque_baixo: false,
+}
+
+const PRODUTO_PAO: Produto = {
+  codigo: '7893',
+  nome: 'Pão de queijo 400g',
+  preco_centavos: 1490,
+  quantidade: 2,
+  estoque_minimo: 5,
+  estoque_baixo: true,
+}
+
+const RESUMO: ResumoEstoque = {
+  total_produtos: 2,
+  produtos_estoque_baixo: 1,
+  valor_estoque_centavos: 12980,
+  total_vendas: 3,
+  faturamento_centavos: 4500,
+}
+
+describe('controllers/useEstoque', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('carrega resumo/produtos/movimentações/vendas, cadastra produto e trata EM_USO na remoção', async () => {
+    const catalogo = [PRODUTO_AGUA, PRODUTO_PAO]
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      const metodo = init?.method ?? 'GET'
+
+      if (url === '/api/resumo' && metodo === 'GET') {
+        return respostaJson(RESUMO)
+      }
+      if (url.startsWith('/api/produtos') && metodo === 'GET') {
+        const baixo = url.includes('baixo=1')
+        const lista = baixo ? catalogo.filter((p) => p.estoque_baixo) : catalogo
+        return respostaJson({ produtos: lista, total: lista.length })
+      }
+      if (url === '/api/produtos' && metodo === 'POST') {
+        const novo: Produto = {
+          codigo: '7899',
+          nome: 'Biscoito',
+          preco_centavos: 399,
+          quantidade: 15,
+          estoque_minimo: 5,
+          estoque_baixo: false,
+        }
+        catalogo.push(novo)
+        return respostaJson(novo, 201)
+      }
+      if (url === '/api/produtos/7891' && metodo === 'DELETE') {
+        return respostaJson({ erro: 'Produto no carrinho', codigo: 'EM_USO' }, 409)
+      }
+      if (url === '/api/movimentacoes') {
+        return respostaJson({ movimentacoes: [] })
+      }
+      if (url === '/api/vendas') {
+        return respostaJson({ vendas: [], total: 0 })
+      }
+      return respostaJson({ erro: 'Não encontrado', codigo: 'ROTA_INEXISTENTE' }, 404)
+    })
+
+    const { result } = renderHook(() => useEstoque())
+    await waitFor(() => expect(result.current.carregando).toBe(false))
+    expect(result.current.resumo.total_produtos).toBe(2)
+    expect(result.current.produtos).toHaveLength(2)
+
+    // Cadastra novo produto
+    await act(async () => {
+      const res = await result.current.cadastrarProduto({
+        codigo: '7899',
+        nome: 'Biscoito',
+        preco_centavos: 399,
+        quantidade: 15,
+        estoque_minimo: 5,
+      })
+      expect(res.ok).toBe(true)
+    })
+    expect(result.current.produtos).toHaveLength(3)
+
+    // Tenta remover item em uso no carrinho (409 EM_USO)
+    await act(async () => {
+      const res = await result.current.excluirProduto('7891')
+      expect(res.ok).toBe(false)
+      expect(res.erro).toBe('Esse produto está num carrinho aberto')
+    })
+  })
+})

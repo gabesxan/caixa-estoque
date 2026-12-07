@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import {
+  descreverTipoMovimento,
+  formatarCentavosParaInput,
+  mensagemErroEstoque,
+  validarCadastroProduto,
+  validarEdicaoProduto,
+  validarQuantidadeMovimento,
+} from './estoque'
+
+describe('models/estoque', () => {
+  it('valida cadastro de produto e converte reais para centavos', () => {
+    const res = validarCadastroProduto({
+      codigo: ' 7891000100103 ',
+      nome: ' Água mineral 500ml ',
+      precoReais: '2,50',
+      quantidade: '40',
+      estoqueMinimo: '10',
+    })
+    expect(res).toEqual({
+      ok: true,
+      dados: {
+        codigo: '7891000100103',
+        nome: 'Água mineral 500ml',
+        preco_centavos: 250,
+        quantidade: 40,
+        estoque_minimo: 10,
+      },
+    })
+  })
+
+  it('rejeita cadastro com preço zerado, código inválido ou quantidade negativa', () => {
+    expect(
+      validarCadastroProduto({
+        codigo: 'com espaco',
+        nome: 'Item',
+        precoReais: '5,00',
+        quantidade: '1',
+        estoqueMinimo: '1',
+      }).ok,
+    ).toBe(false)
+
+    expect(
+      validarCadastroProduto({
+        codigo: '123',
+        nome: 'Item',
+        precoReais: '0,00',
+        quantidade: '1',
+        estoqueMinimo: '1',
+      }).ok,
+    ).toBe(false)
+
+    expect(
+      validarCadastroProduto({
+        codigo: '123',
+        nome: 'Item',
+        precoReais: '5,00',
+        quantidade: '-2',
+        estoqueMinimo: '1',
+      }).ok,
+    ).toBe(false)
+  })
+
+  it('valida edição de produto e quantidade de movimentação', () => {
+    expect(
+      validarEdicaoProduto({
+        nome: 'Café 250g',
+        precoReais: '14,90',
+        estoqueMinimo: '5',
+      }),
+    ).toEqual({
+      ok: true,
+      dados: { nome: 'Café 250g', preco_centavos: 1490, estoque_minimo: 5 },
+    })
+
+    expect(validarQuantidadeMovimento('5')).toEqual({ ok: true, dados: 5 })
+    expect(validarQuantidadeMovimento('0').ok).toBe(false)
+    expect(validarQuantidadeMovimento('abc').ok).toBe(false)
+  })
+
+  it('formata centavos para input e traduz erros EM_USO e DUPLICADO', () => {
+    expect(formatarCentavosParaInput(1250)).toBe('12,50')
+    expect(mensagemErroEstoque('EM_USO')).toBe('Esse produto está num carrinho aberto')
+    expect(mensagemErroEstoque('DUPLICADO')).toContain('Já existe um produto')
+    expect(descreverTipoMovimento('entrada')).toEqual({
+      rotulo: 'Entrada',
+      variante: 'positivo',
+    })
+  })
+})

@@ -70,27 +70,24 @@ export function CarrinhoRecibo({
               const acabouDeBipar = ultimoBip?.codigo === item.codigo
               return (
                 <motion.article
-                  key={`${item.codigo}-${acabouDeBipar ? ultimoBip.id : 'estavel'}`}
+                  key={item.codigo}
                   layout
-                  initial={{
-                    opacity: 0,
-                    x: -14,
-                    backgroundColor: acabouDeBipar ? '#dcfce7' : '#ffffff',
-                  }}
-                  animate={{
-                    opacity: 1,
-                    x: 0,
-                    backgroundColor: acabouDeBipar
-                      ? ['#dcfce7', '#dcfce7', '#ffffff']
-                      : '#ffffff',
-                  }}
+                  initial={{ opacity: 0, x: -14 }}
+                  animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 14 }}
-                  transition={{
-                    duration: acabouDeBipar ? 0.22 : 0.18,
-                    backgroundColor: { duration: 0.18 },
-                  }}
+                  transition={{ duration: 0.18 }}
                   className="item-cupom"
                 >
+                  {acabouDeBipar && ultimoBip && (
+                    <motion.span
+                      key={ultimoBip.id}
+                      aria-hidden="true"
+                      className="item-cupom-flash"
+                      initial={{ opacity: 0.85 }}
+                      animate={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                    />
+                  )}
                   <div>
                     <h3 className="item-cupom-nome">{item.nome}</h3>
                     <div className="item-cupom-detalhe mono-num">

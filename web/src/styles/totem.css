@@ -491,6 +491,8 @@
 }
 
 .item-cupom {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
@@ -499,6 +501,13 @@
   border-radius: var(--raio-sm);
   border: 1.5px solid var(--cor-borda);
   background-color: var(--cor-card);
+}
+
+.item-cupom-flash {
+  position: absolute;
+  inset: 0;
+  background-color: var(--cor-primaria-clara);
+  pointer-events: none;
 }
 
 .item-cupom-nome {

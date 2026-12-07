@@ -2,7 +2,7 @@
 CC = cc
 CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Werror -g -D_POSIX_C_SOURCE=200809L -Isrc
 FONTES = $(wildcard src/model/*.c) $(wildcard src/view/texto.c)
-HEADERS = $(wildcard src/model/*.h) $(wildcard src/view/*.h)
+HEADERS = $(wildcard src/model/*.h) $(wildcard src/view/*.h) $(wildcard tests/*.h)
 TESTES = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 SANITIZADOS = $(patsubst tests/%.c,build/sanitize/%,$(wildcard tests/test_*.c))
 
@@ -16,6 +16,9 @@ test: $(TESTES)
 
 sanitize: $(SANITIZADOS)
 	@set -e; for teste in $(SANITIZADOS); do ./$$teste; done
+
+# Apenas este binário troca malloc por um alocador que permite simular falhas.
+build/test_memoria build/sanitize/test_memoria: CFLAGS += -include tests/alocacao_controlada.h
 
 build/test_%: tests/test_%.c $(FONTES) $(HEADERS)
 	@mkdir -p $(@D)

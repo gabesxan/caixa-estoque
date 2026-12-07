@@ -10,7 +10,7 @@ Base de exemplo com 60 produtos de supermercado brasileiro, com códigos de barr
 - **Licença:** os dados do Open Food Facts são licenciados sob a [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Ao reutilizar esta base, cite: *"Dados: Open Food Facts (https://world.openfoodfacts.org), ODbL 1.0"*.
 - **Nomes:** os nomes do CSV são curtos e foram escritos por nós (marca + tamanho). Não são cópias fiéis do Open Food Facts.
 
-> **Aviso:** **preços e quantidades são fictícios** (plausíveis, em centavos). Não representam preço de mercado nem estoque real.
+> **Aviso:** **preços, quantidades e custos são fictícios** (plausíveis, em centavos). Não representam preço de mercado nem estoque real. O `custo_centavos` (6ª coluna) fica entre 60% e 74% do preço, só para mostrar a margem.
 
 ## Números da verificação
 

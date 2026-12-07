@@ -1,0 +1,12 @@
+# Binários e objetos da API em C
+api/build/
+api/caixa-api
+api/tests/*.bin
+*.o
+*.dSYM/
+# Front-end
+web/node_modules/
+web/dist/
+web/coverage/
+# Sistema
+.DS_Store

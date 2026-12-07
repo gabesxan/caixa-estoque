@@ -6,9 +6,16 @@ import {
   ErroApi,
   type Carrinho,
   type CodigoErroApi,
+  type DadosCadastroProduto,
+  type DadosEdicaoProduto,
   type FormaPagamento,
+  type MensagemApi,
   type PayloadErroApi,
+  type Produto,
+  type RespostaMovimentacoes,
   type RespostaProdutos,
+  type RespostaVendas,
+  type ResumoEstoque,
   type Venda,
 } from '../models/contrato'
 
@@ -72,15 +79,94 @@ function opcoesFormulario(
   }
 }
 
-// --- Rotas de Consulta de Produtos (usadas nas sugestões por nome no totem) ---
+// --- Rotas de Estoque ---
 
-export function buscarProdutos(busca: string): Promise<RespostaProdutos> {
+export function listarProdutos(opcoes?: {
+  busca?: string
+  baixo?: boolean
+}): Promise<RespostaProdutos> {
   const query = new URLSearchParams()
-  if (busca.trim()) {
-    query.set('busca', busca.trim())
+  if (opcoes?.busca?.trim()) {
+    query.set('busca', opcoes.busca.trim())
+  }
+  if (opcoes?.baixo) {
+    query.set('baixo', '1')
   }
   const sufixo = query.toString() ? `?${query.toString()}` : ''
   return requisitar<RespostaProdutos>(`/produtos${sufixo}`)
+}
+
+export function buscarProdutos(busca: string): Promise<RespostaProdutos> {
+  return listarProdutos({ busca })
+}
+
+export function obterProduto(codigo: string): Promise<Produto> {
+  return requisitar<Produto>(`/produtos/${encodeURIComponent(codigo)}`)
+}
+
+export function criarProduto(dados: DadosCadastroProduto): Promise<Produto> {
+  return requisitar<Produto>(
+    '/produtos',
+    opcoesFormulario('POST', {
+      codigo: dados.codigo,
+      nome: dados.nome,
+      preco_centavos: dados.preco_centavos,
+      quantidade: dados.quantidade,
+      estoque_minimo: dados.estoque_minimo,
+    }),
+  )
+}
+
+export function atualizarProduto(
+  codigo: string,
+  dados: DadosEdicaoProduto,
+): Promise<Produto> {
+  return requisitar<Produto>(
+    `/produtos/${encodeURIComponent(codigo)}`,
+    opcoesFormulario('PUT', {
+      nome: dados.nome,
+      preco_centavos: dados.preco_centavos,
+      estoque_minimo: dados.estoque_minimo,
+    }),
+  )
+}
+
+export function removerProduto(codigo: string): Promise<MensagemApi> {
+  return requisitar<MensagemApi>(`/produtos/${encodeURIComponent(codigo)}`, {
+    method: 'DELETE',
+  })
+}
+
+export function registrarEntradaEstoque(
+  codigo: string,
+  quantidade: number,
+): Promise<Produto> {
+  return requisitar<Produto>(
+    `/produtos/${encodeURIComponent(codigo)}/entrada`,
+    opcoesFormulario('POST', { quantidade }),
+  )
+}
+
+export function registrarSaidaEstoque(
+  codigo: string,
+  quantidade: number,
+): Promise<Produto> {
+  return requisitar<Produto>(
+    `/produtos/${encodeURIComponent(codigo)}/saida`,
+    opcoesFormulario('POST', { quantidade }),
+  )
+}
+
+export function listarMovimentacoes(): Promise<RespostaMovimentacoes> {
+  return requisitar<RespostaMovimentacoes>('/movimentacoes')
+}
+
+export function obterResumo(): Promise<ResumoEstoque> {
+  return requisitar<ResumoEstoque>('/resumo')
+}
+
+export function listarVendas(): Promise<RespostaVendas> {
+  return requisitar<RespostaVendas>('/vendas')
 }
 
 // --- Rotas do Caixa de Autoatendimento ---

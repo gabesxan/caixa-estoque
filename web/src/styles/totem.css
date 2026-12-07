@@ -303,7 +303,10 @@
 }
 
 .btn-bipar:disabled {
-  opacity: 0.5;
+  background-color: #ede9e0;
+  color: #5a5a66;
+  border-color: #c8c2b4;
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -734,7 +737,7 @@
   border-radius: var(--raio-md);
   box-shadow: 6px 6px 0 var(--cor-tinta);
   overflow: hidden;
-  align-self: flex-start;
+  margin: auto 0;
 }
 
 .recibo-corpo {

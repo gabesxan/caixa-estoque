@@ -15,6 +15,20 @@ export interface RespostaProdutos {
   total: number
 }
 
+export interface DadosCadastroProduto {
+  codigo: string
+  nome: string
+  preco_centavos: number
+  quantidade: number
+  estoque_minimo: number
+}
+
+export interface DadosEdicaoProduto {
+  nome: string
+  preco_centavos: number
+  estoque_minimo: number
+}
+
 export interface ItemCarrinho {
   codigo: string
   nome: string
@@ -55,6 +69,37 @@ export interface Venda {
   troco_detalhado: CedulaTroco[]
 }
 
+export interface RespostaVendas {
+  vendas: Venda[]
+  total: number
+}
+
+export type TipoMovimento = 'cadastro' | 'entrada' | 'saida' | 'venda' | 'remocao'
+
+export interface Movimento {
+  tipo: TipoMovimento
+  codigo: string
+  nome: string
+  quantidade: number
+  data: number
+}
+
+export interface RespostaMovimentacoes {
+  movimentacoes: Movimento[]
+}
+
+export interface ResumoEstoque {
+  total_produtos: number
+  produtos_estoque_baixo: number
+  valor_estoque_centavos: number
+  total_vendas: number
+  faturamento_centavos: number
+}
+
+export interface MensagemApi {
+  mensagem: string
+}
+
 export type CodigoErroApi =
   | 'NAO_ENCONTRADO'
   | 'DUPLICADO'
@@ -91,4 +136,12 @@ export const CARRINHO_VAZIO: Carrinho = {
   itens: [],
   total_centavos: 0,
   total_unidades: 0,
+}
+
+export const RESUMO_VAZIO: ResumoEstoque = {
+  total_produtos: 0,
+  produtos_estoque_baixo: 0,
+  valor_estoque_centavos: 0,
+  total_vendas: 0,
+  faturamento_centavos: 0,
 }

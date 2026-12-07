@@ -73,11 +73,12 @@ export function useCaixa() {
     })
   }, [])
 
+  /** Limpa o alerta de erro atual na tela (ação local, sem chamada HTTP). */
   const limparErro = useCallback(() => {
     setErro(null)
   }, [])
 
-  // Sincroniza o carrinho inicial com o servidor ao abrir o totem.
+  // Sincroniza o carrinho inicial com o servidor ao abrir o totem (GET /api/carrinho).
   useEffect(() => {
     let ativo = true
     obterCarrinho()
@@ -96,7 +97,7 @@ export function useCaixa() {
     }
   }, [])
 
-  // Busca sugestões por nome ou prefixo de código com pequeno debounce (180 ms).
+  // Busca sugestões por nome ou prefixo de código (GET /api/produtos?busca=) com debounce de 180 ms.
   useEffect(() => {
     const termo = codigo.trim()
     if (etapa !== 'passando' || termo.length < 2) {
@@ -132,32 +133,38 @@ export function useCaixa() {
     }
   }, [codigo, etapa])
 
+  /** Sai da tela de boas-vindas e abre a tela de leitura de produtos (ação local). */
   const iniciarCompra = useCallback(() => {
     setErro(null)
     setEtapa('passando')
   }, [])
 
+  /** Atualiza o texto do campo de código/busca e limpa erro anterior (ação local; dispara busca com debounce). */
   const alterarCodigo = useCallback((valor: string) => {
     setCodigo(valor)
     setErro(null)
   }, [])
 
+  /** Acrescenta um dígito do teclado na tela ao campo de código (ação local). */
   const digitarTecla = useCallback((tecla: string) => {
     setCodigo((atual) => (atual.length < 32 ? `${atual}${tecla}` : atual))
     setErro(null)
   }, [])
 
+  /** Remove o último caractere do campo de código (ação local). */
   const apagarTecla = useCallback(() => {
     setCodigo((atual) => atual.slice(0, -1))
     setErro(null)
   }, [])
 
+  /** Limpa o campo de código e a lista de sugestões (ação local). */
   const limparCodigo = useCallback(() => {
     setCodigo('')
     setSugestoes([])
     setErro(null)
   }, [])
 
+  /** Valida e adiciona 1 unidade do produto ao carrinho via POST /api/carrinho/itens. */
   const biparCodigo = useCallback(
     async (codigoOpcional?: string): Promise<boolean> => {
       const alvo = normalizarCodigo(codigoOpcional ?? codigo)
@@ -192,6 +199,7 @@ export function useCaixa() {
     [codigo, registrarErro],
   )
 
+  /** Altera a quantidade de um item no carrinho (0 remove) via PUT /api/carrinho/itens/:codigo. */
   const alterarQuantidade = useCallback(
     async (codigoItem: string, novaQuantidade: number): Promise<boolean> => {
       setCarregando(true)
@@ -217,6 +225,7 @@ export function useCaixa() {
     [registrarErro],
   )
 
+  /** Remove um item do carrinho via DELETE /api/carrinho/itens/:codigo. */
   const removerItem = useCallback(
     async (codigoItem: string): Promise<boolean> => {
       setCarregando(true)
@@ -235,6 +244,7 @@ export function useCaixa() {
     [registrarErro],
   )
 
+  /** Cancela a compra esvaziando o carrinho via DELETE /api/carrinho e volta ao início. */
   const cancelarCompra = useCallback(async (): Promise<boolean> => {
     setCarregando(true)
     setErro(null)
@@ -254,6 +264,7 @@ export function useCaixa() {
     }
   }, [registrarErro])
 
+  /** Avança do carrinho para a tela de pagamento se houver ao menos 1 item (ação local). */
   const irParaPagamento = useCallback(() => {
     if (carrinho.itens.length === 0) {
       contadorErroRef.current += 1
@@ -268,11 +279,13 @@ export function useCaixa() {
     setEtapa('pagamento')
   }, [carrinho.itens.length])
 
+  /** Volta da tela de pagamento para o cupom/carrinho (ação local). */
   const voltarParaCarrinho = useCallback(() => {
     setErro(null)
     setEtapa('passando')
   }, [])
 
+  /** Finaliza a venda e baixa o estoque via POST /api/carrinho/pagamento, abrindo o recibo. */
   const confirmarPagamento = useCallback(
     async (forma: FormaPagamento, recebidoCentavos?: number): Promise<boolean> => {
       if (forma === 'dinheiro') {
@@ -307,6 +320,7 @@ export function useCaixa() {
     [carrinho.total_centavos, registrarErro],
   )
 
+  /** Limpa o recibo atual e retorna para a tela inicial do totem (ação local). */
   const novaCompra = useCallback(() => {
     setVendaConcluida(null)
     setCodigo('')

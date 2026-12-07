@@ -73,4 +73,6 @@
 
 Regras: o caixa tem **um carrinho só** (um totem). Um item não pode passar do estoque disponível. O estoque só baixa no pagamento.
 
+Persistência: a memória é a fonte da verdade; se salvar o CSV falhar, a operação e sua resposta de sucesso são preservadas, um aviso vai para stderr e a próxima alteração ou o encerramento tenta salvar novamente.
+
 Limite monetário: adicionar/alterar itens ou finalizar com total acima de `INT_MAX` centavos retorna `RES_INVALIDO` antes de modificar o estado; os cálculos usam `long long`, e a consulta do total satura em `INT_MAX` se uma alteração de preço ultrapassar o limite, evitando overflow de `int` com sinal (comportamento indefinido em C).

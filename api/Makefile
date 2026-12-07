@@ -1,12 +1,11 @@
 # Compilação didática: qualquer aviso é tratado como erro.
 CC = cc
 CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Werror -g -D_POSIX_C_SOURCE=200809L -Isrc
-FONTES = $(wildcard src/model/*.c) $(wildcard src/view/texto.c)
-HEADERS = $(wildcard src/model/*.h) $(wildcard src/view/*.h) $(wildcard tests/*.h)
+FONTES = $(wildcard src/model/*.c) $(wildcard src/view/*.c) $(wildcard src/http/*.c) $(wildcard src/controller/*.c)
+HEADERS = $(wildcard src/model/*.h) $(wildcard src/view/*.h) $(wildcard src/http/*.h) $(wildcard src/controller/*.h) $(wildcard tests/*.h)
 TESTES = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 SANITIZADOS = $(patsubst tests/%.c,build/sanitize/%,$(wildcard tests/test_*.c))
 
-# Os alvos all/run da API HTTP serão acrescentados na fatia B2.
 .DEFAULT_GOAL := test
 .PHONY: test sanitize clean
 

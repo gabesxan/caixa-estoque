@@ -1,0 +1,16 @@
+/* view_json.h — VIEW: serializa modelos sem alterar suas estruturas. */
+#ifndef VIEW_JSON_H
+#define VIEW_JSON_H
+#include "controller/contexto.h"
+
+/* Anexam um objeto JSON ao buffer recebido; erros ficam em Texto.erro. */
+void view_produto(Texto *texto, const Produto *produto);
+void view_carrinho(Texto *texto, const Carrinho *carrinho);
+void view_venda(Texto *texto, const Venda *venda);
+void view_movimento(Texto *texto, const Movimento *movimento);
+void view_resumo(Texto *texto, const Contexto *contexto);
+/* Traduz Resultado para status e objeto de erro; limpa corpo anterior. */
+void view_erro(Resposta *resposta, Resultado resultado);
+/* Monta erro de transporte/rota com código e mensagem explícitos. */
+void view_erro_http(Resposta *resposta, int status, const char *codigo, const char *mensagem);
+#endif

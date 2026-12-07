@@ -145,7 +145,7 @@ export function CarrinhoRecibo({
       </div>
 
       <div className="cupom-rodape">
-        <div className="total-linha">
+        <div className="total-linha" aria-live="polite" aria-atomic="true">
           <span className="total-rotulo">Total a pagar</span>
           <motion.span
             key={ultimoBip?.id ?? 0}

@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import type { Produto, ResumoEstoque } from '../../models/contrato'
 import { formatarCentavos } from '../../models/formatadores'
+import { MaterialIcon } from './MaterialIcon'
 
 interface ResumoPainelProps {
   resumo: ResumoEstoque
@@ -38,7 +39,15 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
         <article
           className={`kpi-card ${resumo.produtos_estoque_baixo > 0 ? 'alerta' : ''}`}
         >
-          <span className="kpi-rotulo">Estoque baixo</span>
+          <span
+            className="kpi-rotulo"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            {resumo.produtos_estoque_baixo > 0 && (
+              <MaterialIcon name="warning" size={16} />
+            )}
+            Estoque baixo
+          </span>
           <span className="kpi-valor mono-num">{resumo.produtos_estoque_baixo}</span>
         </article>
 

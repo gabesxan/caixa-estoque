@@ -1,7 +1,7 @@
 // Camada VIEW (MVC) — Tela de pagamento (Dinheiro, Cartão, Pix).
 // No dinheiro, calcula o troco ao vivo e oferece atalhos de notas + teclado numérico.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormaPagamento } from '../../models/contrato'
 import type { ErroCaixa } from '../../controllers/useCaixa'
 import {
@@ -29,6 +29,12 @@ export function PainelPagamento({
 }: PainelPagamentoProps) {
   const [forma, setForma] = useState<FormaPagamento>('dinheiro')
   const [valorTexto, setValorTexto] = useState('')
+  const tituloPagamentoRef = useRef<HTMLHeadingElement>(null)
+
+  // Move o foco para o cabeçalho do pagamento ao abrir a tela (navegação por teclado).
+  useEffect(() => {
+    tituloPagamentoRef.current?.focus()
+  }, [])
 
   const recebidoCentavos = parseReaisParaCentavos(valorTexto)
   const faltaCentavos =
@@ -65,6 +71,7 @@ export function PainelPagamento({
 
   return (
     <main className="tela-pagamento" aria-label="Pagamento da compra">
+      <h1 className="sr-only">Pagamento da compra no totem Bip!</h1>
       <section className="card-pagamento">
         <div className="pagamento-topo">
           <button
@@ -84,7 +91,11 @@ export function PainelPagamento({
         </div>
 
         <div>
-          <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+          <h2
+            ref={tituloPagamentoRef}
+            tabIndex={-1}
+            style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}
+          >
             Como você prefere pagar?
           </h2>
           <div className="formas-grade" role="radiogroup" aria-label="Forma de pagamento">
@@ -123,12 +134,14 @@ export function PainelPagamento({
           </div>
         </div>
 
-        {erro && (
-          <div className="banner-erro" role="alert">
-            <MaterialIcon name="error" size={22} />
-            <span>{erro.mensagem}</span>
-          </div>
-        )}
+        <div aria-live="assertive" aria-atomic="true">
+          {erro && (
+            <div className="banner-erro" role="alert">
+              <MaterialIcon name="error" size={22} />
+              <span>{erro.mensagem}</span>
+            </div>
+          )}
+        </div>
 
         {forma === 'dinheiro' ? (
           <div className="bloco-dinheiro">

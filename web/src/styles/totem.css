@@ -285,7 +285,7 @@
   padding: 0 20px;
   border-radius: var(--raio-sm);
   border: 2px solid var(--cor-tinta);
-  background-color: var(--cor-primaria);
+  background-color: #15803d;
   color: #ffffff;
   font-family: var(--fonte-ui);
   font-size: 1.05rem;
@@ -299,7 +299,7 @@
 }
 
 .btn-bipar:hover:not(:disabled) {
-  background-color: var(--cor-primaria-hover);
+  background-color: #166534;
 }
 
 .btn-bipar:disabled {
@@ -762,9 +762,9 @@
   gap: 8px;
   align-self: center;
   padding: 6px 18px;
-  border: 3px solid var(--cor-primaria);
+  border: 3px solid #15803d;
   border-radius: 10px;
-  color: var(--cor-primaria);
+  color: #15803d;
   font-weight: 900;
   font-size: 1.15rem;
   letter-spacing: 0.08em;
@@ -822,14 +822,14 @@
 }
 
 .troco-ficha.cedula {
-  background: #16a34a;
+  background: #15803d;
   color: #ffffff;
   border: 2px solid #86efac;
 }
 
 .troco-ficha.moeda {
   background: #f97316;
-  color: #ffffff;
+  color: #16161a;
   border: 2px solid #fed7aa;
   border-radius: 999px;
 }

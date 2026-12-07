@@ -235,7 +235,7 @@
   padding: 0 20px;
   border-radius: var(--raio-sm);
   border: 2px solid var(--cor-tinta);
-  background: var(--cor-primaria);
+  background: #15803d;
   color: #ffffff;
   font-family: var(--fonte-ui);
   font-size: 0.95rem;
@@ -245,7 +245,7 @@
 }
 
 .btn-novo-produto:hover {
-  background: var(--cor-primaria-hover);
+  background: #166534;
 }
 
 .tabela-wrap {

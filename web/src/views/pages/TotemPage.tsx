@@ -14,8 +14,16 @@ import { TecladoNumerico } from '../components/TecladoNumerico'
 
 export function TotemPage() {
   const caixa = useCaixa()
+  const botaoInicioRef = useRef<HTMLButtonElement>(null)
   const campoCodigoRef = useRef<HTMLInputElement>(null)
   const [linhaCodigoScope, animarLinhaCodigo] = useAnimate<HTMLDivElement>()
+
+  // Move o foco para o botão inicial ao abrir ou voltar para o início (ex.: após Nova compra).
+  useEffect(() => {
+    if (caixa.etapa === 'inicio') {
+      botaoInicioRef.current?.focus()
+    }
+  }, [caixa.etapa])
 
   // Mantém o foco pronto para o leitor de código de barras após cada bip (válido ou inválido).
   useEffect(() => {
@@ -73,6 +81,7 @@ export function TotemPage() {
               cartão ou Pix.
             </p>
             <button
+              ref={botaoInicioRef}
               type="button"
               className="btn-primario-grande"
               onClick={caixa.iniciarCompra}
@@ -86,6 +95,7 @@ export function TotemPage() {
 
       {caixa.etapa === 'passando' && (
         <main className="totem-grade">
+          <h1 className="sr-only">Passar compras no totem Bip!</h1>
           <section className="painel-leitor" aria-label="Leitura de produtos">
             <form className="card-leitor" onSubmit={handleSubmitCodigo} noValidate>
               <label htmlFor="campo-codigo-totem" className="label-leitor">
@@ -117,12 +127,14 @@ export function TotemPage() {
                 </button>
               </div>
 
-              {caixa.erro && (
-                <div className="banner-erro" role="alert">
-                  <MaterialIcon name="error" size={22} />
-                  <span>{caixa.erro.mensagem}</span>
-                </div>
-              )}
+              <div aria-live="assertive" aria-atomic="true">
+                {caixa.erro && (
+                  <div className="banner-erro" role="alert">
+                    <MaterialIcon name="error" size={22} />
+                    <span>{caixa.erro.mensagem}</span>
+                  </div>
+                )}
+              </div>
 
               {caixa.sugestoes.length > 0 && (
                 <ul className="lista-sugestoes" aria-label="Sugestões de produtos">

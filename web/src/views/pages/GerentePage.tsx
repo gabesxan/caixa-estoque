@@ -1,17 +1,17 @@
 // Camada VIEW (MVC) — Área do Gerente / Estoque (rota /gerente).
 // Consome o controller useEstoque() e organiza Resumo, Produtos, Movimentações e Últimas vendas.
 
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstoque } from '../../controllers/useEstoque'
-import type { Produto } from '../../models/contrato'
+import type { Produto, TipoMovimento } from '../../models/contrato'
 import { descreverTipoMovimento } from '../../models/estoque'
 import {
   formatarCentavos,
   formatarDataUnix,
   rotuloFormaPagamento,
 } from '../../models/formatadores'
-import { MaterialIcon } from '../components/MaterialIcon'
+import { MaterialIcon, type MaterialIconName } from '../components/MaterialIcon'
 import {
   ConfirmarRemocaoDialog,
   MovimentoDialog,
@@ -22,22 +22,67 @@ import { ResumoPainel } from '../components/ResumoPainel'
 
 type AbaGerente = 'resumo' | 'produtos' | 'movimentacoes' | 'vendas'
 
+const ORDEM_ABAS: AbaGerente[] = ['resumo', 'produtos', 'movimentacoes', 'vendas']
+
+function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
+  switch (tipo) {
+    case 'cadastro':
+      return 'add'
+    case 'entrada':
+      return 'arrow_upward'
+    case 'saida':
+      return 'arrow_downward'
+    case 'venda':
+      return 'shopping_cart'
+    case 'remocao':
+      return 'delete'
+  }
+}
+
 export function GerentePage() {
   const estoque = useEstoque()
   const [aba, setAba] = useState<AbaGerente>('resumo')
 
-  // Estado puramente de apresentação dos modais (Dialogs Radix)
+  function handleTeclaAba(e: KeyboardEvent<HTMLElement>) {
+    const idx = ORDEM_ABAS.indexOf(aba)
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      setAba(ORDEM_ABAS[(idx + 1) % ORDEM_ABAS.length])
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      setAba(ORDEM_ABAS[(idx - 1 + ORDEM_ABAS.length) % ORDEM_ABAS.length])
+    }
+  }
+
+  // Estado puramente de apresentação dos modais (Dialogs Radix) e retorno de foco ao fechar.
   const [dialogProdutoAberto, setDialogProdutoAberto] = useState(false)
   const [produtoEdicao, setProdutoEdicao] = useState<Produto | null>(null)
   const [acaoMovimento, setAcaoMovimento] = useState<AcaoMovimentoPendente | null>(null)
   const [produtoRemocao, setProdutoRemocao] = useState<Produto | null>(null)
+  const retornoFocoDialogRef = useRef<HTMLElement | null>(null)
+
+  function guardarFocoAtual() {
+    if (document.activeElement instanceof HTMLElement) {
+      retornoFocoDialogRef.current = document.activeElement
+    }
+  }
+
+  function restaurarFocoDialog() {
+    const alvo = retornoFocoDialogRef.current
+    retornoFocoDialogRef.current = null
+    if (alvo) {
+      window.requestAnimationFrame(() => alvo.focus())
+    }
+  }
 
   function abrirCadastro() {
+    guardarFocoAtual()
     setProdutoEdicao(null)
     setDialogProdutoAberto(true)
   }
 
   function abrirEdicao(produto: Produto) {
+    guardarFocoAtual()
     setProdutoEdicao(produto)
     setDialogProdutoAberto(true)
   }
@@ -59,8 +104,14 @@ export function GerentePage() {
       </header>
 
       <main className="gerente-conteudo">
+        <h1 className="sr-only">Área do Gerente — Gestão de Estoque Bip!</h1>
         <div className="gerente-barra-abas">
-          <nav className="abas-lista" role="tablist" aria-label="Seções do gerente">
+          <nav
+            className="abas-lista"
+            role="tablist"
+            aria-label="Seções do gerente"
+            onKeyDown={handleTeclaAba}
+          >
             <button
               type="button"
               role="tab"
@@ -117,29 +168,33 @@ export function GerentePage() {
           </button>
         </div>
 
-        {estoque.erro && (
-          <div className="banner-erro" role="alert">
-            <MaterialIcon name="error" size={22} />
-            <span>{estoque.erro}</span>
-          </div>
-        )}
+        <div aria-live="assertive" aria-atomic="true">
+          {estoque.erro && (
+            <div className="banner-erro" role="alert">
+              <MaterialIcon name="error" size={22} />
+              <span>{estoque.erro}</span>
+            </div>
+          )}
+        </div>
 
-        {estoque.avisoSucesso && (
-          <div className="banner-sucesso" role="status">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <MaterialIcon name="check_circle" size={20} />
-              {estoque.avisoSucesso}
-            </span>
-            <button
-              type="button"
-              className="btn-acao-tabela"
-              aria-label="Fechar aviso"
-              onClick={estoque.limparMensagens}
-            >
-              <MaterialIcon name="close" size={18} />
-            </button>
-          </div>
-        )}
+        <div aria-live="polite" aria-atomic="true">
+          {estoque.avisoSucesso && (
+            <div className="banner-sucesso" role="status">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <MaterialIcon name="check_circle" size={20} />
+                {estoque.avisoSucesso}
+              </span>
+              <button
+                type="button"
+                className="btn-acao-tabela"
+                aria-label="Fechar aviso"
+                onClick={estoque.limparMensagens}
+              >
+                <MaterialIcon name="close" size={18} />
+              </button>
+            </div>
+          )}
+        </div>
 
         {aba === 'resumo' && (
           <ResumoPainel
@@ -231,9 +286,10 @@ export function GerentePage() {
                               type="button"
                               className="btn-acao-tabela entrada"
                               aria-label={`Entrada de estoque para ${produto.nome}`}
-                              onClick={() =>
+                              onClick={() => {
+                                guardarFocoAtual()
                                 setAcaoMovimento({ tipo: 'entrada', produto })
-                              }
+                              }}
                             >
                               <MaterialIcon name="arrow_upward" size={18} />
                               <span>Entrada</span>
@@ -243,9 +299,10 @@ export function GerentePage() {
                               type="button"
                               className="btn-acao-tabela saida"
                               aria-label={`Saída de estoque para ${produto.nome}`}
-                              onClick={() =>
+                              onClick={() => {
+                                guardarFocoAtual()
                                 setAcaoMovimento({ tipo: 'saida', produto })
-                              }
+                              }}
                             >
                               <MaterialIcon name="arrow_downward" size={18} />
                               <span>Saída</span>
@@ -264,7 +321,10 @@ export function GerentePage() {
                               type="button"
                               className="btn-acao-tabela perigo"
                               aria-label={`Remover ${produto.nome}`}
-                              onClick={() => setProdutoRemocao(produto)}
+                              onClick={() => {
+                                guardarFocoAtual()
+                                setProdutoRemocao(produto)
+                              }}
                             >
                               <MaterialIcon name="delete" size={18} />
                             </button>
@@ -302,8 +362,12 @@ export function GerentePage() {
                       return (
                         <tr key={`${mov.codigo}-${mov.data}-${idx}`}>
                           <td>
-                            <span className={`badge-mov ${desc.variante}`}>
-                              {desc.rotulo}
+                            <span
+                              className={`badge-mov ${desc.variante}`}
+                              style={{ gap: 5 }}
+                            >
+                              <MaterialIcon name={iconeTipoMovimento(mov.tipo)} size={15} />
+                              <span>{desc.rotulo}</span>
                             </span>
                           </td>
                           <td style={{ fontWeight: 700 }}>{mov.nome}</td>
@@ -369,7 +433,10 @@ export function GerentePage() {
         aberto={dialogProdutoAberto}
         produtoEdicao={produtoEdicao}
         salvando={estoque.salvando}
-        onFechar={() => setDialogProdutoAberto(false)}
+        onFechar={() => {
+          setDialogProdutoAberto(false)
+          restaurarFocoDialog()
+        }}
         onCadastrar={estoque.cadastrarProduto}
         onEditar={estoque.editarProduto}
       />
@@ -377,7 +444,10 @@ export function GerentePage() {
       <MovimentoDialog
         acao={acaoMovimento}
         salvando={estoque.salvando}
-        onFechar={() => setAcaoMovimento(null)}
+        onFechar={() => {
+          setAcaoMovimento(null)
+          restaurarFocoDialog()
+        }}
         onConfirmar={(tipo, codigo, qtd) =>
           tipo === 'entrada'
             ? estoque.darEntrada(codigo, qtd)
@@ -388,7 +458,10 @@ export function GerentePage() {
       <ConfirmarRemocaoDialog
         produto={produtoRemocao}
         salvando={estoque.salvando}
-        onFechar={() => setProdutoRemocao(null)}
+        onFechar={() => {
+          setProdutoRemocao(null)
+          restaurarFocoDialog()
+        }}
         onConfirmar={estoque.excluirProduto}
       />
     </div>

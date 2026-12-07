@@ -15,17 +15,25 @@ Pedido do Gabriel (2026-12-07): caixa de autoatendimento e estoque simples, API 
 
 Riscos: servidor de uma thread só (atende uma requisição por vez — suficiente para um totem); um carrinho global (um totem).
 
-## Fatias
-| # | Fatia | Dono | Depende de | Branch | Status |
-|---|---|---|---|---|---|
-| 0 | Contrato: headers do model + contrato da API | CTO | — | main | feito |
-| B1 | Models em C + testes + Makefile | Back-end | 0 | feature/api-modelos | a fazer |
-| J1 | Buffer de texto dinâmico + escape JSON + testes + CSV de exemplo | Junim | 0 | feature/api-texto | a fazer |
-| V0 | Briefing visual (uma mensagem) | CMO | — | — | a fazer |
-| B2 | HTTP, roteador, controllers, view JSON, main | Back-end | B1, J1 | feature/api-http | a fazer |
-| J2 | Persistência CSV + testes | Junim | B1 | feature/api-persistencia | a fazer |
-| F1 | Front: base + MVC + tela do caixa | Front-end | V0 | feature/web-caixa | a fazer |
-| F2 | Front: telas do estoque | Front-end | F1 | feature/web-estoque | a fazer |
-| D1 | Documentação com fluxogramas e capturas | CTO consolida (Back-end: API; Front-end: capturas) | B2, F2 | feature/docs | a fazer |
+## Fatias (estado final)
+| # | Fatia | Dono | Revisão | Status |
+|---|---|---|---|---|
+| 0 | Contrato: headers do model + contrato da API | CTO | — | feito |
+| V0 | Direção visual | CMO | CTO | feito |
+| B1 | Models em C + testes + Makefile | Back-end | QA → CTO | feito |
+| J1 | Texto dinâmico + escape JSON + CSV de exemplo | Junim | QA → CTO | feito |
+| J2 | Persistência CSV + testes | Junim | QA → CTO | feito |
+| B2 | HTTP, roteador, controllers, view JSON, main, teste ponta a ponta | Back-end | QA → CTO | feito |
+| F1 | Front: base MVC + totem | Front-end | CMO + QA → CTO | feito |
+| F2 | Front: área do gerente | Front-end | CMO + QA → CTO | feito |
+| F3 | Teste ao vivo com a API em C + capturas reais | Front-end | CMO + QA → CTO | feito |
+| D1 | README, estruturas de dados, fluxogramas, galeria | CTO | — | feito |
+| D2 | Diagramas em PNG | Front-end | CTO | feito |
+| J3 | Comentários didáticos nas camadas HTTP/controller/view | Junim | QA → CTO | feito |
 
-Revisões: Back-end → QA → CTO. Front-end → CMO e QA em paralelo → CTO.
+Tudo integrado na branch `feature/integracao`. Sem remoto e sem push.
+
+## Decisões tomadas durante o projeto
+- Totais acima de `INT_MAX` são recusados com `INVALIDO` (estouro de `int` com sinal é comportamento indefinido em C).
+- Falha ao gravar o CSV não desfaz a operação: a memória é a fonte da verdade; aviso em stderr e nova tentativa na próxima gravação e no encerramento.
+- Porta: argumento > variável `PORTA` > 8080. Arquivo: argumento > `data/produtos.csv`. Limites de 8 KiB e timeout de 3 s por conexão.

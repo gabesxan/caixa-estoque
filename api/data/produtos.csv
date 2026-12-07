@@ -1,0 +1,14 @@
+codigo;nome;preco_centavos;quantidade;estoque_minimo
+7890000000011;Água mineral 500ml;250;40;10
+7890000000028;Refrigerante cola 2L;899;12;5
+7890000000035;Suco de laranja 1L;649;14;5
+7890000000042;Biscoito recheado 130g;399;25;8
+7890000000059;Arroz branco 5kg;2490;6;4
+7890000000066;Feijão carioca 1kg;789;3;5
+7890000000073;Café torrado 500g;1259;10;4
+7890000000080;Leite integral 1L;499;18;6
+7890000000097;Pão de forma 500g;629;2;4
+7890000000103;Chocolate ao leite 90g;699;30;10
+7890000000110;Sabão em pó 1kg;1599;7;3
+7890000000127;Papel higiênico 4 rolos;1299;15;5
+7890000000134;Macarrão espaguete 500g;349;0;6

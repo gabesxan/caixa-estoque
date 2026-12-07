@@ -41,6 +41,7 @@ Sem configuração: porta `8080`, arquivo `data/produtos.csv` relativo à pasta 
 make -C api all test
 UBSAN_OPTIONS=halt_on_error=1 make -C api sanitize
 make -C api test-api
+make -C api test-supervisao
 # Exercita o servidor real também sob ASan/UBSan:
 cd api
 API_BINARIO=build/sanitize/caixa-api UBSAN_OPTIONS=halt_on_error=1 bash tests/test_api.sh
@@ -49,3 +50,5 @@ VERIFICAR_LEAKS=1 bash tests/test_api.sh
 ```
 
 Os testes ponta a ponta copiam o CSV para uma pasta temporária, usam porta alta, encerram seus processos e removem seus arquivos. O CSV versionado não é modificado. O teste apaga a cópia do arquivo antes de enviar SIGINT para comprovar que o encerramento a recupera da memória.
+
+`test_api.sh` roda com stdin fechado e teto global de **60 segundos**, inclusive a limpeza. `TEMPO_LIMITE_TESTE_API` permite escolher de 1 a 300 segundos. Ao expirar, o supervisor devolve 124 e encerra o grupo de processos exclusivo daquela rodada; SIGINT/SIGTERM também passam pela limpeza. Todos os curls têm `--max-time`. `test-supervisao` provoca um curl travado, confere o timeout e testa SIGTERM, sem deixar servidor vivo.

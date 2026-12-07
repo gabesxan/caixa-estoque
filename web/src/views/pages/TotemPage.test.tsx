@@ -123,4 +123,48 @@ describe('views/TotemPage — fluxo completo do caixa', () => {
       expect(screen.getByText('Bora passar as compras?')).toBeInTheDocument(),
     )
   })
+
+  it('mantém o foco no campo de código após bip válido e após bip inválido', async () => {
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      const metodo = init?.method ?? 'GET'
+
+      if (url === '/api/carrinho' && metodo === 'GET') {
+        return respostaJson(CARRINHO_VAZIO)
+      }
+      if (url.startsWith('/api/produtos')) {
+        return respostaJson({ produtos: [], total: 0 })
+      }
+      if (url === '/api/carrinho/itens' && metodo === 'POST') {
+        const body = String(init?.body ?? '')
+        if (body.includes('codigo=7892')) {
+          return respostaJson(CARRINHO_CAFE)
+        }
+        return respostaJson({ erro: 'Não encontrado', codigo: 'NAO_ENCONTRADO' }, 404)
+      }
+      return respostaJson({}, 404)
+    })
+
+    const user = userEvent.setup()
+    render(
+      <MotionConfig reducedMotion="always">
+        <MemoryRouter>
+          <TotemPage />
+        </MemoryRouter>
+      </MotionConfig>,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Começar compras/i }))
+    const campo = screen.getByLabelText(/Bipa ou digita o código/i)
+
+    // Bip válido (via Enter, simulando leitor de código de barras)
+    await user.type(campo, '7892{Enter}')
+    expect(await screen.findByText('Café torrado 250g')).toBeInTheDocument()
+    await waitFor(() => expect(campo).toHaveFocus())
+
+    // Bip inválido (NAO_ENCONTRADO)
+    await user.type(campo, '9999{Enter}')
+    expect(await screen.findByText('Ops, código não encontrado')).toBeInTheDocument()
+    await waitFor(() => expect(campo).toHaveFocus())
+  })
 })

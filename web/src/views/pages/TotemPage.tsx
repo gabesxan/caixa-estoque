@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'motion/react'
+import { motion, useAnimate } from 'motion/react'
 import { useCaixa } from '../../controllers/useCaixa'
 import { formatarCentavos } from '../../models/formatadores'
 import { CarrinhoRecibo } from '../components/CarrinhoRecibo'
@@ -15,13 +15,24 @@ import { TecladoNumerico } from '../components/TecladoNumerico'
 export function TotemPage() {
   const caixa = useCaixa()
   const campoCodigoRef = useRef<HTMLInputElement>(null)
+  const [linhaCodigoScope, animarLinhaCodigo] = useAnimate<HTMLDivElement>()
 
-  // Mantém o foco pronto para o leitor de código de barras quando estiver na etapa "passando".
+  // Mantém o foco pronto para o leitor de código de barras após cada bip (válido ou inválido).
   useEffect(() => {
-    if (caixa.etapa === 'passando') {
+    if (caixa.etapa === 'passando' && !caixa.carregando) {
       campoCodigoRef.current?.focus()
     }
-  }, [caixa.etapa])
+  }, [caixa.etapa, caixa.carregando, caixa.ultimoBip?.id, caixa.erro?.id])
+
+  // Microinteração 2: erro faz shake ±6 px no campo sem desmontar o input (preserva o foco).
+  useEffect(() => {
+    if (!caixa.erro || !linhaCodigoScope.current) return
+    void animarLinhaCodigo(
+      linhaCodigoScope.current,
+      { x: [0, -6, 6, -6, 6, 0] },
+      { duration: 0.28 },
+    )
+  }, [caixa.erro, animarLinhaCodigo, linhaCodigoScope])
 
   function handleSubmitCodigo(e: FormEvent) {
     e.preventDefault()
@@ -82,17 +93,8 @@ export function TotemPage() {
                 <span>Bipa ou digita o código</span>
               </label>
 
-              {/* Microinteração 2: erro faz shake ±6 px no campo */}
-              <motion.div
-                key={caixa.erro?.id ?? 0}
-                className="campo-codigo-linha"
-                animate={
-                  caixa.erro
-                    ? { x: [0, -6, 6, -6, 6, 0] }
-                    : { x: 0 }
-                }
-                transition={{ duration: 0.28 }}
-              >
+              {/* Microinteração 2: erro faz shake ±6 px no campo (sem remontar o input) */}
+              <div ref={linhaCodigoScope} className="campo-codigo-linha">
                 <input
                   ref={campoCodigoRef}
                   id="campo-codigo-totem"
@@ -102,7 +104,7 @@ export function TotemPage() {
                   placeholder="Código de barras ou nome do produto"
                   value={caixa.codigo}
                   onChange={(e) => caixa.alterarCodigo(e.target.value)}
-                  disabled={caixa.carregando}
+                  readOnly={caixa.carregando}
                   aria-invalid={Boolean(caixa.erro)}
                 />
                 <button
@@ -113,7 +115,7 @@ export function TotemPage() {
                   <MaterialIcon name="add" size={22} />
                   Bipar
                 </button>
-              </motion.div>
+              </div>
 
               {caixa.erro && (
                 <div className="banner-erro" role="alert">

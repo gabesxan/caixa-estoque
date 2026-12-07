@@ -1,0 +1,101 @@
+/* Direção visual V0 — "Bip!" (CMO)
+ * Estética: recibo de papel térmico limpo (creme, tinta preta, carimbo forte),
+ * com toque arcade no troco, alvos >= 48px e alto contraste para projetor.
+ */
+
+:root {
+  --cor-fundo: #faf8f4;
+  --cor-card: #ffffff;
+  --cor-tinta: #16161a;
+  --cor-tinta-suave: #4a4a55;
+  --cor-borda: #ded9ce;
+  --cor-borda-forte: #16161a;
+  --cor-primaria: #16a34a;
+  --cor-primaria-hover: #15803d;
+  --cor-primaria-clara: #dcfce7;
+  --cor-alerta: #f97316;
+  --cor-alerta-clara: #ffedd5;
+  --cor-erro: #dc2626;
+  --cor-erro-clara: #fee2e2;
+
+  --fonte-ui: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --fonte-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --raio-sm: 10px;
+  --raio-md: 14px;
+  --raio-lg: 20px;
+
+  --sombra-recibo: 0 2px 0 rgba(22, 22, 26, 0.08), 0 10px 24px rgba(22, 22, 26, 0.06);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--cor-fundo);
+  color: var(--cor-tinta);
+  font-family: var(--fonte-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Override suave do Radix Themes para respeitar nossa paleta e tipografia exatas */
+.radix-themes {
+  --default-font-family: var(--fonte-ui);
+  --code-font-family: var(--fonte-mono);
+  background-color: var(--cor-fundo);
+  color: var(--cor-tinta);
+  min-height: 100%;
+}
+
+.mono-num {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Carimbo de borda serrilhada de papel térmico (recibo) */
+.recibo-borda-topo {
+  background-image: radial-gradient(
+    circle at 8px 0,
+    var(--cor-fundo) 6px,
+    transparent 6.5px
+  );
+  background-size: 16px 8px;
+  background-repeat: repeat-x;
+  height: 8px;
+}
+
+.recibo-borda-base {
+  background-image: radial-gradient(
+    circle at 8px 8px,
+    var(--cor-fundo) 6px,
+    transparent 6.5px
+  );
+  background-size: 16px 8px;
+  background-repeat: repeat-x;
+  height: 8px;
+}
+
+/* Foco visível de alto contraste (acessibilidade e teclado) */
+:focus-visible {
+  outline: 3px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

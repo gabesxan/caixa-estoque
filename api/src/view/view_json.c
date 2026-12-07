@@ -143,6 +143,7 @@ void view_erro(Resposta *resposta, Resultado resultado)
     case RES_CARRINHO_VAZIO: status = 409; codigo = "CARRINHO_VAZIO"; break;
     case RES_PAGAMENTO_INSUFICIENTE: status = 402; codigo = "PAGAMENTO_INSUFICIENTE"; break;
     case RES_ERRO_ARQUIVO: status = 500; codigo = "ERRO_ARQUIVO"; break;
+    case RES_EAN_INVALIDO: status = 400; codigo = "EAN_INVALIDO"; break;
     case RES_SEM_MEMORIA: default: status = 500; codigo = "SEM_MEMORIA"; break;
     }
     view_erro_http(resposta, status, codigo, resultado_mensagem(resultado));

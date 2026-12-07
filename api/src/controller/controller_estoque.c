@@ -95,9 +95,14 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         formulario_campo(requisicao->corpo, "nome", nome, sizeof nome) != RES_OK ||
         campo_inteiro(requisicao->corpo, "preco_centavos", 0, 0, &preco) != RES_OK ||
         campo_inteiro(requisicao->corpo, "quantidade", 0, 0, &quantidade) != RES_OK ||
-        campo_inteiro(requisicao->corpo, "estoque_minimo", 0, 0, &minimo) != RES_OK ||
-        produto_validar(codigo, nome, preco, quantidade, minimo) != RES_OK) {
+        campo_inteiro(requisicao->corpo, "estoque_minimo", 0, 0, &minimo) != RES_OK) {
         view_erro(resposta, RES_INVALIDO);
+        return;
+    }
+    /* O model diz o motivo exato: RES_INVALIDO ou RES_EAN_INVALIDO (DV errado). */
+    Resultado validacao = produto_validar(codigo, nome, preco, quantidade, minimo);
+    if (validacao != RES_OK) {
+        view_erro(resposta, validacao);
         return;
     }
     /* malloc dentro de produto_criar: pode devolver NULL se a memória acabou. */

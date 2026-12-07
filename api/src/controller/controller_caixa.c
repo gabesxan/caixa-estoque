@@ -41,6 +41,11 @@ void carrinho_incluir(Contexto *contexto, const Requisicao *requisicao, Resposta
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* Confere o EAN antes de buscar: código com DV errado é "inválido", não "não encontrado". */
+    if (codigo_conferir_ean(codigo) != RES_OK) {
+        view_erro(resposta, RES_EAN_INVALIDO);
+        return;
+    }
     /* estoque_buscar devolve o endereço do produto dentro da lista, ou NULL. */
     Produto *produto = estoque_buscar(&contexto->estoque, codigo);
     Resultado resultado = produto == NULL ? RES_NAO_ENCONTRADO : carrinho_adicionar(&contexto->carrinho, produto, quantidade);

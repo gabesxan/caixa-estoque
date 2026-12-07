@@ -895,6 +895,49 @@
   .card-pagamento .btn-pagar-full {
     min-height: 54px;
   }
+
+  /* Compactação do recibo com múltiplas cédulas/moedas para caber inteiro em 1366x768 */
+  .tela-recibo {
+    padding: 10px 24px;
+  }
+
+  .recibo-papel {
+    max-width: 700px;
+  }
+
+  .recibo-corpo {
+    padding: 14px 22px;
+    gap: 10px;
+  }
+
+  .carimbo-pago {
+    padding: 4px 14px;
+    font-size: 1rem;
+  }
+
+  .recibo-itens {
+    padding: 8px 0;
+    gap: 4px;
+  }
+
+  .bloco-troco-arcade {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .troco-pilhas {
+    gap: 8px;
+  }
+
+  .troco-ficha {
+    padding: 7px 12px;
+    font-size: 0.88rem;
+    gap: 6px;
+  }
+
+  .recibo-papel .btn-pagar-full {
+    min-height: 52px;
+  }
 }
 
 /* --- Responsividade: Totem retrato (1080x1920) e telas estreitas --- */

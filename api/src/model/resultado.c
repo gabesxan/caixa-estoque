@@ -15,6 +15,7 @@ const char *resultado_mensagem(Resultado resultado)
     case RES_CARRINHO_VAZIO: return "Carrinho vazio";
     case RES_PAGAMENTO_INSUFICIENTE: return "Pagamento insuficiente";
     case RES_ERRO_ARQUIVO: return "Erro ao acessar arquivo";
+    case RES_EAN_INVALIDO: return "Código de barras inválido (dígito verificador não confere)";
     default: return "Resultado desconhecido";
     }
 }

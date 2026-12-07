@@ -105,6 +105,8 @@ export function mensagemErroCaixa(codigo: CodigoErroApi, fallback?: string): str
       return 'Passe pelo menos um item antes de pagar'
     case 'INVALIDO':
       return fallback || 'Confira os dados digitados'
+    case 'EAN_INVALIDO':
+      return 'Código de barras inválido — confere os números'
     case 'REDE':
       return 'Sem conexão com o servidor do caixa'
     default:

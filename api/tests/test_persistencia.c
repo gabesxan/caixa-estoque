@@ -1,0 +1,205 @@
+/* test_persistencia.c — testes do CSV: gravar, ler de volta e casos de erro.
+ * Cada cenário usa arquivos temporários em /tmp e os apaga ao terminar.
+ * O teste do produtos.csv funciona tanto a partir de api/ (make test) quanto
+ * a partir da raiz da worktree (comando de compilação manual). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include "model/persistencia.h"
+
+static int verificacoes;
+
+/* CONFERE avalia a expressão uma vez; em falha mostra arquivo e linha.
+ * do/while permite usar a macro como uma instrução normal, com ';'. */
+#define CONFERE(expressao) do { \
+    ++verificacoes; \
+    if (!(expressao)) { \
+        fprintf(stderr, "%s:%d: falhou: %s\n", __FILE__, __LINE__, #expressao); \
+        exit(EXIT_FAILURE); \
+    } \
+} while (0)
+
+/* Cria um arquivo temporário vazio em /tmp e devolve o caminho em "caminho". */
+static void criar_temporario(char *caminho, size_t tamanho)
+{
+    /* mkstemp troca XXXXXX por um nome único e já cria o arquivo. */
+    snprintf(caminho, tamanho, "/tmp/persistencia_XXXXXX");
+    int descritor = mkstemp(caminho);
+    CONFERE(descritor != -1);
+    close(descritor);
+}
+
+/* Escreve "texto" inteiro no arquivo, substituindo o conteúdo anterior. */
+static void escrever_arquivo(const char *caminho, const char *texto)
+{
+    FILE *arquivo = fopen(caminho, "w");
+    CONFERE(arquivo != NULL);
+    CONFERE(fputs(texto, arquivo) >= 0);
+    CONFERE(fclose(arquivo) == 0);
+}
+
+/* Confere se o produto da posição "numero" da lista tem os dados esperados. */
+static void conferir_produto(const Estoque *estoque, int numero,
+                             const char *codigo, const char *nome,
+                             int preco, int quantidade, int minimo)
+{
+    const Produto *p = estoque->inicio;
+    for (int i = 0; i < numero && p != NULL; i++) {
+        p = p->proximo;
+    }
+    CONFERE(p != NULL);
+    CONFERE(strcmp(p->codigo, codigo) == 0);
+    CONFERE(strcmp(p->nome, nome) == 0);
+    CONFERE(p->preco_centavos == preco);
+    CONFERE(p->quantidade == quantidade);
+    CONFERE(p->estoque_minimo == minimo);
+}
+
+/* Salvar e carregar devolvem os mesmos dados, na mesma ordem (por código). */
+static void testar_salvar_e_carregar(void)
+{
+    char caminho[64];
+    criar_temporario(caminho, sizeof caminho);
+
+    Estoque original;
+    estoque_iniciar(&original);
+    /* Inserido fora de ordem: a lista deve gravar ordenada pelo código. */
+    CONFERE(estoque_inserir(&original, produto_criar("7890003", "Pão", 629, 2, 4)) == RES_OK);
+    CONFERE(estoque_inserir(&original, produto_criar("7890001", "Água", 250, 40, 10)) == RES_OK);
+    CONFERE(estoque_inserir(&original, produto_criar("7890002", "Café", 1259, 10, 4)) == RES_OK);
+
+    CONFERE(persistencia_salvar(&original, caminho) == RES_OK);
+
+    /* O temporário não pode sobrar depois do rename. */
+    char tmp[80];
+    snprintf(tmp, sizeof tmp, "%s.tmp", caminho);
+    FILE *sobra = fopen(tmp, "r");
+    CONFERE(sobra == NULL);
+
+    Estoque lido;
+    estoque_iniciar(&lido);
+    CONFERE(persistencia_carregar(&lido, caminho) == RES_OK);
+    CONFERE(lido.tamanho == 3);
+    conferir_produto(&lido, 0, "7890001", "Água", 250, 40, 10);
+    conferir_produto(&lido, 1, "7890002", "Café", 1259, 10, 4);
+    conferir_produto(&lido, 2, "7890003", "Pão", 629, 2, 4);
+
+    estoque_liberar(&lido);
+    estoque_liberar(&original);
+    remove(caminho);
+}
+
+/* Arquivo que não existe devolve erro de arquivo e não insere nada. */
+static void testar_arquivo_inexistente(void)
+{
+    Estoque estoque;
+    estoque_iniciar(&estoque);
+
+    CONFERE(persistencia_carregar(&estoque, "/tmp/nao_existe_xyz/estoque.csv") == RES_ERRO_ARQUIVO);
+    CONFERE(estoque.tamanho == 0);
+
+    estoque_liberar(&estoque);
+}
+
+/* Salvar em pasta que não existe devolve erro de arquivo. */
+static void testar_salvar_em_pasta_inexistente(void)
+{
+    Estoque estoque;
+    estoque_iniciar(&estoque);
+
+    CONFERE(persistencia_salvar(&estoque, "/tmp/nao_existe_xyz/estoque.csv") == RES_ERRO_ARQUIVO);
+
+    estoque_liberar(&estoque);
+}
+
+/* Linhas com número inválido, campo faltando, sobrando ou nome vazio são
+ * puladas; só as linhas boas entram. */
+static void testar_linhas_invalidas_ignoradas(void)
+{
+    char caminho[64];
+    criar_temporario(caminho, sizeof caminho);
+
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo\n"
+        "7890001;Cafe;250;10;2\n"
+        "7890002;Pao;abc;10;2\n"        /* preço não é número */
+        "7890003;;250;10;2\n"           /* nome vazio */
+        "7890004;Leite;0;10;2\n"        /* preço zero: fora da regra */
+        "7890005;Campos;1;2\n"          /* só 4 campos */
+        "78-9;Codigo ruim;100;5;1\n"    /* código com caractere inválido */
+        "7890006;Sal;100;5;1\n"
+        "7890007;Extra;100;5;1;sobra\n" /* 6 campos */
+        "\n");                          /* linha em branco: sem aviso */
+
+    Estoque estoque;
+    estoque_iniciar(&estoque);
+    CONFERE(persistencia_carregar(&estoque, caminho) == RES_OK);
+    CONFERE(estoque.tamanho == 2);
+    conferir_produto(&estoque, 0, "7890001", "Cafe", 250, 10, 2);
+    conferir_produto(&estoque, 1, "7890006", "Sal", 100, 5, 1);
+
+    estoque_liberar(&estoque);
+    remove(caminho);
+}
+
+/* Código repetido: fica a primeira ocorrência, a repetida é descartada e
+ * liberada, sem vazar memória (conferido com o leaks / LeakSanitizer). */
+static void testar_codigo_duplicado(void)
+{
+    char caminho[64];
+    criar_temporario(caminho, sizeof caminho);
+
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo\n"
+        "7890001;Cafe;250;10;2\n"
+        "7890001;Outro;999;1;1\n"       /* repetido: deve ser ignorado */
+        "7890002;Pao;300;5;2\n");
+
+    Estoque estoque;
+    estoque_iniciar(&estoque);
+    CONFERE(persistencia_carregar(&estoque, caminho) == RES_OK);
+    CONFERE(estoque.tamanho == 2);
+    conferir_produto(&estoque, 0, "7890001", "Cafe", 250, 10, 2);
+    conferir_produto(&estoque, 1, "7890002", "Pao", 300, 5, 2);
+
+    estoque_liberar(&estoque);
+    remove(caminho);
+}
+
+/* Devolve o caminho do produtos.csv de exemplo. O make roda os testes dentro
+ * de api/, e o comando manual roda da raiz; por isso testamos os dois caminhos. */
+static const char *caminho_csv_do_projeto(void)
+{
+    FILE *teste = fopen("data/produtos.csv", "r");
+    if (teste != NULL) {
+        fclose(teste);
+        return "data/produtos.csv";   /* executado dentro de api/ */
+    }
+    return "api/data/produtos.csv";   /* executado da raiz da worktree */
+}
+
+/* O arquivo de exemplo do projeto deve trazer 13 produtos. */
+static void testar_csv_do_projeto(void)
+{
+    Estoque estoque;
+    estoque_iniciar(&estoque);
+
+    CONFERE(persistencia_carregar(&estoque, caminho_csv_do_projeto()) == RES_OK);
+    CONFERE(estoque.tamanho == 13);
+
+    estoque_liberar(&estoque);
+}
+
+int main(void)
+{
+    testar_salvar_e_carregar();
+    testar_arquivo_inexistente();
+    testar_salvar_em_pasta_inexistente();
+    testar_linhas_invalidas_ignoradas();
+    testar_codigo_duplicado();
+    testar_csv_do_projeto();
+
+    printf("test_persistencia: %d verificações passaram\n", verificacoes);
+    return 0;
+}

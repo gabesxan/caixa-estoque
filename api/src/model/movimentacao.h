@@ -23,7 +23,9 @@ typedef enum {
     MOV_ENTRADA,
     MOV_SAIDA,
     MOV_VENDA,
-    MOV_REMOCAO
+    MOV_REMOCAO,
+    MOV_CANCELAMENTO,
+    MOV_ITEM_REMOVIDO
 } TipoMovimento;
 
 typedef struct {
@@ -41,6 +43,9 @@ typedef struct {
 } FilaMovimentos;
 
 void fila_iniciar(FilaMovimentos *fila);
+
+/* Enfileira cópia pronta, preservando a data recuperada do disco. */
+void fila_adicionar(FilaMovimentos *fila, const Movimento *movimento);
 
 /* Enfileira no fim; se a fila estiver cheia, descarta a mais antiga. */
 void fila_registrar(FilaMovimentos *fila, TipoMovimento tipo,

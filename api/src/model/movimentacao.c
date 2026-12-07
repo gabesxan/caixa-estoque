@@ -16,13 +16,18 @@ void fila_iniciar(FilaMovimentos *fila)
 void fila_registrar(FilaMovimentos *fila, TipoMovimento tipo,
                     const Produto *produto, int quantidade)
 {
+    Movimento movimento = {tipo, "", "", quantidade, time(NULL)};
+    strcpy(movimento.codigo, produto->codigo);
+    strcpy(movimento.nome, produto->nome);
+    fila_adicionar(fila, &movimento);
+}
+
+/* Enfileira cópia recebida, preservando data; sem retorno, descarta a mais antiga ao encher. */
+void fila_adicionar(FilaMovimentos *fila, const Movimento *novo)
+{
     int posicao = (fila->inicio + fila->quantidade) % CAPACIDADE_MOVIMENTOS;
     Movimento *movimento = &fila->itens[posicao]; /* Endereço dentro do vetor fixo. */
-    movimento->tipo = tipo;
-    strcpy(movimento->codigo, produto->codigo);
-    strcpy(movimento->nome, produto->nome);
-    movimento->quantidade = quantidade;
-    movimento->data = time(NULL);
+    *movimento = *novo;
     if (fila->quantidade == CAPACIDADE_MOVIMENTOS) {
         fila->inicio = (fila->inicio + 1) % CAPACIDADE_MOVIMENTOS;
     } else {
@@ -49,6 +54,8 @@ const char *tipo_movimento_texto(TipoMovimento tipo)
     case MOV_SAIDA: return "saida";
     case MOV_VENDA: return "venda";
     case MOV_REMOCAO: return "remocao";
+    case MOV_CANCELAMENTO: return "cancelamento";
+    case MOV_ITEM_REMOVIDO: return "item_removido";
     default: return "desconhecido";
     }
 }

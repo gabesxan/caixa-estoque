@@ -822,6 +822,69 @@
   border-radius: 999px;
 }
 
+/* --- Compactação vertical para desktop 1366x768 (altura <= 820px) --- */
+@media (max-height: 820px) and (min-width: 900px) {
+  .tela-pagamento {
+    padding: 12px 24px;
+    align-items: center;
+  }
+
+  .card-pagamento {
+    max-width: 940px;
+    padding: 16px 22px;
+    gap: 12px;
+    align-self: center;
+  }
+
+  .pagamento-topo {
+    padding-bottom: 10px;
+  }
+
+  .forma-btn {
+    min-height: 56px;
+    padding: 8px 12px;
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .bloco-dinheiro {
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+    gap: 16px;
+  }
+
+  .card-pagamento .campo-codigo-input {
+    min-height: 50px;
+  }
+
+  .chips-atalho {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .chip-valor {
+    padding: 0 10px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .preview-troco {
+    padding: 10px 14px;
+  }
+
+  .card-pagamento .teclado-grade {
+    gap: 8px;
+  }
+
+  .card-pagamento .tecla-btn {
+    min-height: 48px;
+    font-size: 1.25rem;
+  }
+
+  .card-pagamento .btn-pagar-full {
+    min-height: 54px;
+  }
+}
+
 /* --- Responsividade: Totem retrato (1080x1920) e telas estreitas --- */
 @media (max-width: 1120px) {
   .totem-grade {

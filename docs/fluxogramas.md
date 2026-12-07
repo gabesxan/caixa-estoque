@@ -38,6 +38,8 @@ flowchart LR
     MD <--> CSV[("data/produtos.csv")]
 ```
 
+![Arquitetura MVC (visão geral)](imagens/diagramas/fluxo-01-arquitetura-mvc.png)
+
 **Regra de ouro:** o model não sabe que existe HTTP nem JSON; a view não decide regra de negócio; o controller só traduz a requisição em chamadas ao model e entrega o resultado à view.
 
 ## 2. Caminho de uma requisição na API
@@ -69,6 +71,8 @@ sequenceDiagram
     S-->>T: HTTP 200 + JSON do carrinho
 ```
 
+![Caminho de uma requisição na API](imagens/diagramas/fluxo-02-requisicao.png)
+
 ## 3. Fluxo do caixa de autoatendimento (usuário)
 
 ```mermaid
@@ -92,6 +96,8 @@ flowchart TD
     Z --> R["Recibo + troco em cédulas e moedas"]
     R -->|nova compra| A
 ```
+
+![Fluxo do caixa de autoatendimento](imagens/diagramas/fluxo-03-caixa-autoatendimento.png)
 
 ## 4. Finalizar compra (`caixa_finalizar`) — sem baixa parcial
 
@@ -117,6 +123,8 @@ flowchart TD
     B4 --> OK([201 Venda + troco_detalhado])
 ```
 
+![Finalizar compra (caixa_finalizar)](imagens/diagramas/fluxo-04-finalizar-compra.png)
+
 ## 5. Fluxo do estoque (gerente)
 
 ```mermaid
@@ -141,6 +149,8 @@ flowchart TD
     D1 -- não --> D1S["estoque_remover (Produto **)<br/>MOV_REMOCAO + salvar"]
 ```
 
+![Fluxo do estoque (gerente)](imagens/diagramas/fluxo-05-estoque-gerente.png)
+
 ## 6. Ciclo de vida da API (memória)
 
 ```mermaid
@@ -153,3 +163,5 @@ flowchart TD
     F1 --> F2["carrinho_esvaziar · pilha_liberar · estoque_liberar"]
     F2 --> F3([fim, sem vazamento de memória])
 ```
+
+![Ciclo de vida da API (memória)](imagens/diagramas/fluxo-06-ciclo-vida-api.png)

@@ -25,6 +25,8 @@ flowchart LR
     C --> N((NULL))
 ```
 
+![Lista encadeada ordenada — estoque](imagens/diagramas/ed-01-lista-estoque.png)
+
 ### Inserir mantendo a ordem (`estoque_inserir`)
 
 Usa dois ponteiros, `anterior` e `atual`, que andam juntos até achar o lugar do novo nó.
@@ -45,6 +47,8 @@ flowchart TD
     T --> OK([RES_OK])
 ```
 
+![Inserir mantendo a ordem (estoque_inserir)](imagens/diagramas/ed-02-inserir-ordenado.png)
+
 ### Remover com ponteiro para ponteiro (`estoque_remover`)
 
 Em vez de `anterior`, a remoção usa `Produto **elo`: um ponteiro para **o campo que aponta para o nó**. No começo ele aponta para `estoque->inicio`; depois para o `proximo` de cada nó. Assim, remover no início ou no meio é a mesma linha: `*elo = removido->proximo`.
@@ -58,6 +62,8 @@ flowchart LR
       I2["estoque->inicio"] --> A2[Água] --> C2[Pão] --> N2((NULL))
     end
 ```
+
+![Remover com ponteiro para ponteiro (estoque_remover)](imagens/diagramas/ed-03-remover-ponteiro-duplo.png)
 
 ```c
 Produto **elo = &estoque->inicio;          /* aponta para o ponteiro do 1º nó */
@@ -80,6 +86,8 @@ flowchart LR
     I2 -. aponta .-> P3
 ```
 
+![Carrinho: ponteiros para nós de outra lista](imagens/diagramas/ed-04-carrinho-ponteiros.png)
+
 **Cuidado (ponteiro pendurado / dangling pointer):** se o produto `Água` fosse removido do estoque com `free` enquanto o item ainda aponta para ele, o item passaria a apontar para memória liberada. Por isso o controller chama `carrinho_contem()` (que compara **endereços**) antes de remover e devolve `409 EM_USO`.
 
 ## 3. Venda: cópia em vetor dinâmico + pilha
@@ -94,6 +102,8 @@ flowchart TD
     V3 --- IT["itens[0..n-1]<br/>(vetor copiado)"]
 ```
 
+![Venda: cópia em vetor dinâmico e pilha](imagens/diagramas/ed-05-pilha-vendas.png)
+
 ## 4. Fila circular — movimentações
 
 Vetor fixo de 50 posições, com `inicio` (a mais antiga) e `quantidade`. A próxima posição livre é `(inicio + quantidade) % 50`. Quando enche, a nova movimentação sobrescreve a mais antiga e `inicio` anda uma casa. Nunca precisa de `malloc` nem de deslocar elementos.
@@ -105,6 +115,8 @@ flowchart LR
       p0["0: E"] --- p1["1: F"] --- p2["2: B ← inicio"] --- p3["3: C"] --- p4["4: D"]
     end
 ```
+
+![Fila circular — movimentações](imagens/diagramas/ed-06-fila-circular.png)
 
 Para ler da **mais recente** para a mais antiga (`fila_obter_recente(i)`): posição `(inicio + quantidade - 1 - i) % CAPACIDADE`.
 
@@ -128,6 +140,8 @@ flowchart TD
     Q --> L
     L -- acabou --> F([quantidades preenchidas])
 ```
+
+![Algoritmo guloso do troco](imagens/diagramas/ed-07-troco-guloso.png)
 
 ## 8. Dinheiro em centavos
 

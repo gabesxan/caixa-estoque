@@ -1,7 +1,7 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Configuração do Vite e do Vitest.
+// Configuração do Vite.
 // O proxy encaminha /api direto para o servidor em C (sem remover o prefixo /api).
 export default defineConfig({
   plugins: [react()],
@@ -13,11 +13,5 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
-  },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
-    css: true,
   },
 })

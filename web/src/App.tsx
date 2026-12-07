@@ -3,7 +3,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Theme } from '@radix-ui/themes'
 import { MotionConfig } from 'motion/react'
-import { GerentePlaceholderPage } from './views/pages/GerentePlaceholderPage'
+import { GerentePage } from './views/pages/GerentePage'
 import { TotemPage } from './views/pages/TotemPage'
 
 export function App() {
@@ -13,7 +13,7 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<TotemPage />} />
-            <Route path="/gerente" element={<GerentePlaceholderPage />} />
+            <Route path="/gerente" element={<GerentePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

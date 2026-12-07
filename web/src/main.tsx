@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/700.css'
 import '@radix-ui/themes/styles.css'
 import './styles/tokens.css'
 import './styles/totem.css'
+import './styles/gerente.css'
 import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(

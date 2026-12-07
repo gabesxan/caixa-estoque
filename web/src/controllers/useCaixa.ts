@@ -1,0 +1,344 @@
+// Camada CONTROLLER (MVC) — Hook useCaixa.
+// Centraliza o estado do totem de autoatendimento e coordena as chamadas à camada Service.
+// As Views recebem apenas dados prontos e funções de ação, sem lidar diretamente com fetch.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  CARRINHO_VAZIO,
+  ErroApi,
+  type Carrinho,
+  type CodigoErroApi,
+  type FormaPagamento,
+  type Produto,
+  type Venda,
+} from '../models/contrato'
+import {
+  mensagemErroCaixa,
+  normalizarCodigo,
+  validarCodigo,
+} from '../models/formatadores'
+import {
+  adicionarItemCarrinho,
+  atualizarQuantidadeItem,
+  buscarProdutos,
+  cancelarCarrinho,
+  finalizarPagamento,
+  obterCarrinho,
+  removerItemCarrinho,
+} from '../services/api'
+
+export type EtapaCaixa = 'inicio' | 'passando' | 'pagamento' | 'recibo'
+
+export interface ErroCaixa {
+  mensagem: string
+  codigo: CodigoErroApi
+  /** Contador incremental para reativar a animação de shake em erros repetidos. */
+  id: number
+}
+
+export interface UltimoBip {
+  codigo: string
+  /** Contador incremental para reativar o flash verde e o pulso no total. */
+  id: number
+}
+
+export function useCaixa() {
+  const [etapa, setEtapa] = useState<EtapaCaixa>('inicio')
+  const [carrinho, setCarrinho] = useState<Carrinho>(CARRINHO_VAZIO)
+  const [codigo, setCodigo] = useState('')
+  const [sugestoes, setSugestoes] = useState<Produto[]>([])
+  const [buscandoSugestoes, setBuscandoSugestoes] = useState(false)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState<ErroCaixa | null>(null)
+  const [ultimoBip, setUltimoBip] = useState<UltimoBip | null>(null)
+  const [vendaConcluida, setVendaConcluida] = useState<Venda | null>(null)
+
+  const contadorErroRef = useRef(0)
+  const contadorBipRef = useRef(0)
+
+  const registrarErro = useCallback((err: unknown) => {
+    contadorErroRef.current += 1
+    if (err instanceof ErroApi) {
+      setErro({
+        codigo: err.codigo,
+        mensagem: mensagemErroCaixa(err.codigo, err.message),
+        id: contadorErroRef.current,
+      })
+      return
+    }
+    setErro({
+      codigo: 'DESCONHECIDO',
+      mensagem: mensagemErroCaixa('DESCONHECIDO'),
+      id: contadorErroRef.current,
+    })
+  }, [])
+
+  const limparErro = useCallback(() => {
+    setErro(null)
+  }, [])
+
+  // Sincroniza o carrinho inicial com o servidor ao abrir o totem.
+  useEffect(() => {
+    let ativo = true
+    obterCarrinho()
+      .then((dados) => {
+        if (!ativo) return
+        setCarrinho(dados)
+        if (dados.itens.length > 0) {
+          setEtapa('passando')
+        }
+      })
+      .catch(() => {
+        // Se a API ainda estiver offline no carregamento inicial, mantém tela inicial limpa.
+      })
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  // Busca sugestões por nome ou prefixo de código com pequeno debounce (180 ms).
+  useEffect(() => {
+    const termo = codigo.trim()
+    if (etapa !== 'passando' || termo.length < 2) {
+      setSugestoes([])
+      setBuscandoSugestoes(false)
+      return
+    }
+
+    let cancelado = false
+    setBuscandoSugestoes(true)
+    const timer = window.setTimeout(() => {
+      buscarProdutos(termo)
+        .then((res) => {
+          if (!cancelado) {
+            setSugestoes(res.produtos.slice(0, 5))
+          }
+        })
+        .catch(() => {
+          if (!cancelado) {
+            setSugestoes([])
+          }
+        })
+        .finally(() => {
+          if (!cancelado) {
+            setBuscandoSugestoes(false)
+          }
+        })
+    }, 180)
+
+    return () => {
+      cancelado = true
+      window.clearTimeout(timer)
+    }
+  }, [codigo, etapa])
+
+  const iniciarCompra = useCallback(() => {
+    setErro(null)
+    setEtapa('passando')
+  }, [])
+
+  const alterarCodigo = useCallback((valor: string) => {
+    setCodigo(valor)
+    setErro(null)
+  }, [])
+
+  const digitarTecla = useCallback((tecla: string) => {
+    setCodigo((atual) => (atual.length < 32 ? `${atual}${tecla}` : atual))
+    setErro(null)
+  }, [])
+
+  const apagarTecla = useCallback(() => {
+    setCodigo((atual) => atual.slice(0, -1))
+    setErro(null)
+  }, [])
+
+  const limparCodigo = useCallback(() => {
+    setCodigo('')
+    setSugestoes([])
+    setErro(null)
+  }, [])
+
+  const biparCodigo = useCallback(
+    async (codigoOpcional?: string): Promise<boolean> => {
+      const alvo = normalizarCodigo(codigoOpcional ?? codigo)
+      if (!validarCodigo(alvo)) {
+        contadorErroRef.current += 1
+        setErro({
+          codigo: 'INVALIDO',
+          mensagem: 'Digite ou bipe um código válido',
+          id: contadorErroRef.current,
+        })
+        return false
+      }
+
+      setCarregando(true)
+      setErro(null)
+      try {
+        const atualizado = await adicionarItemCarrinho(alvo, 1)
+        setCarrinho(atualizado)
+        setCodigo('')
+        setSugestoes([])
+        setEtapa('passando')
+        contadorBipRef.current += 1
+        setUltimoBip({ codigo: alvo, id: contadorBipRef.current })
+        return true
+      } catch (err) {
+        registrarErro(err)
+        return false
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [codigo, registrarErro],
+  )
+
+  const alterarQuantidade = useCallback(
+    async (codigoItem: string, novaQuantidade: number): Promise<boolean> => {
+      setCarregando(true)
+      setErro(null)
+      try {
+        const atualizado = await atualizarQuantidadeItem(
+          codigoItem,
+          Math.max(0, novaQuantidade),
+        )
+        setCarrinho(atualizado)
+        if (novaQuantidade > 0) {
+          contadorBipRef.current += 1
+          setUltimoBip({ codigo: codigoItem, id: contadorBipRef.current })
+        }
+        return true
+      } catch (err) {
+        registrarErro(err)
+        return false
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [registrarErro],
+  )
+
+  const removerItem = useCallback(
+    async (codigoItem: string): Promise<boolean> => {
+      setCarregando(true)
+      setErro(null)
+      try {
+        const atualizado = await removerItemCarrinho(codigoItem)
+        setCarrinho(atualizado)
+        return true
+      } catch (err) {
+        registrarErro(err)
+        return false
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [registrarErro],
+  )
+
+  const cancelarCompra = useCallback(async (): Promise<boolean> => {
+    setCarregando(true)
+    setErro(null)
+    try {
+      const vazio = await cancelarCarrinho()
+      setCarrinho(vazio)
+      setCodigo('')
+      setSugestoes([])
+      setVendaConcluida(null)
+      setEtapa('inicio')
+      return true
+    } catch (err) {
+      registrarErro(err)
+      return false
+    } finally {
+      setCarregando(false)
+    }
+  }, [registrarErro])
+
+  const irParaPagamento = useCallback(() => {
+    if (carrinho.itens.length === 0) {
+      contadorErroRef.current += 1
+      setErro({
+        codigo: 'CARRINHO_VAZIO',
+        mensagem: mensagemErroCaixa('CARRINHO_VAZIO'),
+        id: contadorErroRef.current,
+      })
+      return
+    }
+    setErro(null)
+    setEtapa('pagamento')
+  }, [carrinho.itens.length])
+
+  const voltarParaCarrinho = useCallback(() => {
+    setErro(null)
+    setEtapa('passando')
+  }, [])
+
+  const confirmarPagamento = useCallback(
+    async (forma: FormaPagamento, recebidoCentavos?: number): Promise<boolean> => {
+      if (forma === 'dinheiro') {
+        if (recebidoCentavos === undefined || recebidoCentavos < carrinho.total_centavos) {
+          contadorErroRef.current += 1
+          setErro({
+            codigo: 'PAGAMENTO_INSUFICIENTE',
+            mensagem: mensagemErroCaixa('PAGAMENTO_INSUFICIENTE'),
+            id: contadorErroRef.current,
+          })
+          return false
+        }
+      }
+
+      setCarregando(true)
+      setErro(null)
+      try {
+        const venda = await finalizarPagamento(forma, recebidoCentavos)
+        setVendaConcluida(venda)
+        setCarrinho(CARRINHO_VAZIO)
+        setCodigo('')
+        setSugestoes([])
+        setEtapa('recibo')
+        return true
+      } catch (err) {
+        registrarErro(err)
+        return false
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [carrinho.total_centavos, registrarErro],
+  )
+
+  const novaCompra = useCallback(() => {
+    setVendaConcluida(null)
+    setCodigo('')
+    setSugestoes([])
+    setErro(null)
+    setUltimoBip(null)
+    setEtapa('inicio')
+  }, [])
+
+  return {
+    etapa,
+    carrinho,
+    codigo,
+    sugestoes,
+    buscandoSugestoes,
+    carregando,
+    erro,
+    ultimoBip,
+    vendaConcluida,
+    iniciarCompra,
+    alterarCodigo,
+    digitarTecla,
+    apagarTecla,
+    limparCodigo,
+    limparErro,
+    biparCodigo,
+    alterarQuantidade,
+    removerItem,
+    cancelarCompra,
+    irParaPagamento,
+    voltarParaCarrinho,
+    confirmarPagamento,
+    novaCompra,
+  }
+}

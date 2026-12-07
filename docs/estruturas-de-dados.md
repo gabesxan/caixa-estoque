@@ -1,0 +1,134 @@
+# Estruturas de dados do Bip!
+
+Este documento explica, para quem estuda Estrutura de Dados, **onde** e **por quê** cada estrutura aparece no código em C. Todos os arquivos citados ficam em `api/src/`.
+
+| Estrutura | Onde | Para quê | Custo das operações principais |
+|---|---|---|---|
+| Lista simplesmente encadeada **ordenada** | `model/produto.c` (`Estoque`) | Guardar os produtos do estoque em ordem de código | inserir O(n), buscar O(n) com parada antecipada, remover O(n) |
+| Lista encadeada com **ponteiros para nós de outra lista** | `model/carrinho.c` (`Carrinho`) | Itens da compra apontam para o produto do estoque, sem copiar | adicionar O(n), total O(n) |
+| **Pilha** (LIFO) encadeada | `model/venda.c` (`PilhaVendas`) | Histórico de vendas, a mais recente no topo | empilhar O(1), topo O(1) |
+| **Vetor dinâmico** (malloc de n posições) | `model/venda.c` (`Venda.itens`) | Cópia fixa dos itens no momento da venda | acesso O(1) |
+| **Fila circular** em vetor fixo | `model/movimentacao.c` (`FilaMovimentos`) | Últimas 50 movimentações; a mais antiga sai quando enche | registrar O(1), consultar O(1) |
+| **Vetor que cresce** com `realloc` (dobra a capacidade) | `view/texto.c` (`Texto`) | Montar a resposta JSON sem saber o tamanho antes | anexar O(1) amortizado |
+| **Ponteiro para função** | `model/produto.h` (`FiltroProduto`) e `http/roteador.c` | Filtros de busca e tabela de rotas da API | — |
+| **Algoritmo guloso** | `model/venda.c` (`troco_decompor`) | Troco com o menor número de cédulas e moedas | O(k), k = 13 valores |
+
+## 1. Lista encadeada ordenada — o estoque
+
+Cada produto é um **nó** criado com `malloc`. O nó guarda os dados e um ponteiro `proximo` para o nó seguinte. A lista fica sempre em ordem crescente de código.
+
+```mermaid
+flowchart LR
+    E["Estoque<br/>inicio · tamanho=3"] --> A["7891000100103<br/>Água mineral<br/>proximo"]
+    A --> B["7891000200202<br/>Café torrado<br/>proximo"]
+    B --> C["7891000300301<br/>Pão de queijo<br/>proximo"]
+    C --> N((NULL))
+```
+
+### Inserir mantendo a ordem (`estoque_inserir`)
+
+Usa dois ponteiros, `anterior` e `atual`, que andam juntos até achar o lugar do novo nó.
+
+```mermaid
+flowchart TD
+    I([Início]) --> P1["anterior = NULL<br/>atual = estoque->inicio"]
+    P1 --> D1{"atual != NULL e<br/>atual->codigo < novo->codigo?"}
+    D1 -- sim --> AV["anterior = atual<br/>atual = atual->proximo"] --> D1
+    D1 -- não --> D2{"atual != NULL e<br/>códigos iguais?"}
+    D2 -- sim --> DUP([RES_DUPLICADO<br/>nó não é inserido])
+    D2 -- não --> L["novo->proximo = atual"]
+    L --> D3{"anterior == NULL?"}
+    D3 -- "sim (entra no início)" --> H["estoque->inicio = novo"]
+    D3 -- "não (meio ou fim)" --> M["anterior->proximo = novo"]
+    H --> T["tamanho++"]
+    M --> T
+    T --> OK([RES_OK])
+```
+
+### Remover com ponteiro para ponteiro (`estoque_remover`)
+
+Em vez de `anterior`, a remoção usa `Produto **elo`: um ponteiro para **o campo que aponta para o nó**. No começo ele aponta para `estoque->inicio`; depois para o `proximo` de cada nó. Assim, remover no início ou no meio é a mesma linha: `*elo = removido->proximo`.
+
+```mermaid
+flowchart LR
+    subgraph Antes
+      I1["estoque->inicio"] --> A1[Água] --> B1["Café (remover)"] --> C1[Pão] --> N1((NULL))
+    end
+    subgraph Depois
+      I2["estoque->inicio"] --> A2[Água] --> C2[Pão] --> N2((NULL))
+    end
+```
+
+```c
+Produto **elo = &estoque->inicio;          /* aponta para o ponteiro do 1º nó */
+while (*elo != NULL && strcmp((*elo)->codigo, codigo) < 0)
+    elo = &(*elo)->proximo;                /* passa a apontar o "proximo" do nó */
+Produto *removido = *elo;
+*elo = removido->proximo;                  /* religa a lista pulando o nó */
+free(removido);
+```
+
+## 2. Carrinho: ponteiros para nós de outra lista
+
+O item do carrinho **não copia** o produto: guarda o **endereço** do nó que está no estoque. Se o preço mudar no estoque, o carrinho já vê o preço novo.
+
+```mermaid
+flowchart LR
+    CR["Carrinho.inicio"] --> I1["Item<br/>produto=* · qtd=2"] --> I2["Item<br/>produto=* · qtd=1"] --> NC((NULL))
+    ES["Estoque.inicio"] --> P1[Água] --> P2[Café] --> P3[Pão] --> NE((NULL))
+    I1 -. aponta .-> P1
+    I2 -. aponta .-> P3
+```
+
+**Cuidado (ponteiro pendurado / dangling pointer):** se o produto `Água` fosse removido do estoque com `free` enquanto o item ainda aponta para ele, o item passaria a apontar para memória liberada. Por isso o controller chama `carrinho_contem()` (que compara **endereços**) antes de remover e devolve `409 EM_USO`.
+
+## 3. Venda: cópia em vetor dinâmico + pilha
+
+Na hora do pagamento, os itens do carrinho são **copiados** para um vetor `ItemVenda *itens = malloc(n * sizeof *itens)`. O histórico não pode mudar se depois o preço mudar — por isso aqui é cópia, e no carrinho é ponteiro.
+
+As vendas ficam numa **pilha**: cada venda nova vira o topo e aponta para a anterior (`abaixo`). Percorrer do topo para baixo já dá a ordem "mais recentes primeiro", que é a que a tela mostra.
+
+```mermaid
+flowchart TD
+    T["PilhaVendas.topo"] --> V3["Venda #3"] --> V2["Venda #2"] --> V1["Venda #1"] --> N((NULL))
+    V3 --- IT["itens[0..n-1]<br/>(vetor copiado)"]
+```
+
+## 4. Fila circular — movimentações
+
+Vetor fixo de 50 posições, com `inicio` (a mais antiga) e `quantidade`. A próxima posição livre é `(inicio + quantidade) % 50`. Quando enche, a nova movimentação sobrescreve a mais antiga e `inicio` anda uma casa. Nunca precisa de `malloc` nem de deslocar elementos.
+
+```mermaid
+flowchart LR
+    subgraph vet["vetor de 5 posições (exemplo)"]
+      direction LR
+      p0["0: E"] --- p1["1: F"] --- p2["2: B ← inicio"] --- p3["3: C"] --- p4["4: D"]
+    end
+```
+
+Para ler da **mais recente** para a mais antiga (`fila_obter_recente(i)`): posição `(inicio + quantidade - 1 - i) % CAPACIDADE`.
+
+## 5. Vetor que cresce — `Texto`
+
+A resposta JSON é montada pedaço por pedaço. Quando o texto não cabe, a capacidade **dobra** com `realloc` (16 → 32 → 64 …). Dobrar faz com que, somando todas as cópias, cada caractere seja copiado em média um número constante de vezes: custo **O(1) amortizado** por anexo.
+
+## 6. Ponteiro para função
+
+- **Filtros:** `typedef int (*FiltroProduto)(const Produto *, const void *contexto);`. A mesma função de listagem recebe `filtro_todos`, `filtro_busca` ou `filtro_estoque_baixo` e não precisa de `if` para cada caso.
+- **Rotas:** a tabela de rotas em `http/roteador.c` liga cada método + caminho a uma função do controller. Adicionar uma rota é adicionar uma linha na tabela.
+
+## 7. Troco guloso
+
+Para R$ 37,45 de troco, o algoritmo pega sempre a maior cédula/moeda que cabe: 20 + 10 + 5 + 2 + 0,25 + 0,10 + 0,10. Com os valores do Real, o guloso dá o menor número de peças.
+
+```mermaid
+flowchart TD
+    S([troco em centavos]) --> L{"para cada valor<br/>20000 … 1"}
+    L --> Q["quantidade[i] = troco / valor<br/>troco = troco % valor"]
+    Q --> L
+    L -- acabou --> F([quantidades preenchidas])
+```
+
+## 8. Dinheiro em centavos
+
+Todos os valores são `int` em centavos (`R$ 4,99` = `499`). `float` não representa 0,1 exatamente, e somas de preços acumulariam erro. Somas grandes usam `long long` e são checadas contra `INT_MAX`, porque estouro de `int` com sinal é comportamento indefinido em C.

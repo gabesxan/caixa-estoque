@@ -5,9 +5,48 @@ import type {
   CodigoErroApi,
   DadosCadastroProduto,
   DadosEdicaoProduto,
+  DadosInventario,
+  ItemContagemInventario,
+  MotivoInventario,
+  MotivoSaida,
   TipoMovimento,
 } from './contrato'
 import { normalizarCodigo, parseReaisParaCentavos, validarCodigo } from './formatadores'
+
+const QUANTIDADE_MAXIMA_ESTOQUE = 100_000
+const encoderUtf8 = new TextEncoder()
+
+export const OPCOES_MOTIVO_SAIDA: ReadonlyArray<{ valor: MotivoSaida; rotulo: string }> =
+  [
+    { valor: 'avaria', rotulo: 'Avaria' },
+    { valor: 'vencimento', rotulo: 'Vencimento' },
+    { valor: 'uso_interno', rotulo: 'Uso interno' },
+    { valor: 'outro', rotulo: 'Outro' },
+  ]
+
+export const OPCOES_MOTIVO_INVENTARIO: ReadonlyArray<{
+  valor: MotivoInventario
+  rotulo: string
+}> = [
+  { valor: 'erro_contagem', rotulo: 'Erro de contagem' },
+  { valor: 'perda_nao_registrada', rotulo: 'Perda não registrada' },
+  { valor: 'avaria', rotulo: 'Avaria' },
+  { valor: 'outro', rotulo: 'Outro' },
+]
+
+const ROTULOS_MOTIVOS: Record<string, string> = {
+  avaria: 'Avaria',
+  vencimento: 'Vencimento',
+  uso_interno: 'Uso interno',
+  erro_contagem: 'Erro de contagem',
+  perda_nao_registrada: 'Perda não registrada',
+  outro: 'Outro',
+}
+
+export function rotuloMotivoEstoque(motivo?: string | null): string | null {
+  if (!motivo) return null
+  return ROTULOS_MOTIVOS[motivo] ?? motivo
+}
 
 export interface CamposFormularioProduto {
   codigo: string
@@ -16,6 +55,7 @@ export interface CamposFormularioProduto {
   precoReais: string
   quantidade: string
   estoqueMinimo: string
+  restritoIdade?: boolean
 }
 
 export type ResultadoValidacao<T> = { ok: true; dados: T } | { ok: false; erro: string }
@@ -93,6 +133,9 @@ export function validarCadastroProduto(
       preco_centavos: precoCentavos,
       quantidade,
       estoque_minimo: estoqueMinimo,
+      ...(campos.restritoIdade !== undefined
+        ? { restrito_idade: campos.restritoIdade }
+        : {}),
     },
   }
 }
@@ -103,7 +146,7 @@ export function validarCadastroProduto(
 export function validarEdicaoProduto(
   campos: Pick<
     CamposFormularioProduto,
-    'nome' | 'precoReais' | 'estoqueMinimo' | 'custoReais'
+    'nome' | 'precoReais' | 'estoqueMinimo' | 'custoReais' | 'restritoIdade'
   >,
 ): ResultadoValidacao<DadosEdicaoProduto> {
   const nome = campos.nome.trim()
@@ -131,6 +174,171 @@ export function validarEdicaoProduto(
       custo_centavos: custo.dados,
       preco_centavos: precoCentavos,
       estoque_minimo: estoqueMinimo,
+      ...(campos.restritoIdade !== undefined
+        ? { restrito_idade: campos.restritoIdade }
+        : {}),
+    },
+  }
+}
+
+/**
+ * Valida observação opcional para saída/inventário (até 100 bytes UTF-8, sem ';' nem quebra de linha).
+ */
+export function validarObservacaoOpcional(
+  texto = '',
+): ResultadoValidacao<string | undefined> {
+  const limpa = texto.trim()
+  if (!limpa) return { ok: true, dados: undefined }
+  if (/[;\r\n]/.test(limpa)) {
+    return {
+      ok: false,
+      erro: 'A observação não pode conter ponto e vírgula (;) nem quebra de linha.',
+    }
+  }
+  if (encoderUtf8.encode(limpa).length > 100) {
+    return {
+      ok: false,
+      erro: 'A observação deve ter no máximo 100 bytes.',
+    }
+  }
+  return { ok: true, dados: limpa }
+}
+
+/**
+ * Valida quantidade, motivo obrigatório e observação opcional de uma saída manual.
+ */
+export function validarSaidaEstoque(campos: {
+  quantidade: string
+  motivo: string
+  observacao?: string
+}): ResultadoValidacao<{
+  quantidade: number
+  motivo: MotivoSaida
+  observacao?: string
+}> {
+  const qtd = validarQuantidadeMovimento(campos.quantidade)
+  if (!qtd.ok) return qtd
+
+  const motivoValido = OPCOES_MOTIVO_SAIDA.find((op) => op.valor === campos.motivo)
+  if (!motivoValido) {
+    return { ok: false, erro: 'Selecione o motivo da saída.' }
+  }
+
+  const obs = validarObservacaoOpcional(campos.observacao)
+  if (!obs.ok) return obs
+
+  return {
+    ok: true,
+    dados: {
+      quantidade: qtd.dados,
+      motivo: motivoValido.valor,
+      observacao: obs.dados,
+    },
+  }
+}
+
+export type ResultadoDiferencaInventario =
+  | {
+      valida: true
+      contagem: number
+      diferenca: number
+      rotulo: string
+      variante: 'bateu' | 'sobra' | 'diferenca'
+    }
+  | { valida: false; erro: string }
+
+/**
+ * Calcula a diferença entre a contagem física digitada e o saldo do sistema, sem tom acusatório.
+ */
+export function descreverDiferencaInventario(
+  saldoSistema: number,
+  contagemTexto: string,
+): ResultadoDiferencaInventario | null {
+  if (!contagemTexto.trim()) return null
+  const contagem = parseInteiroNaoNegativo(contagemTexto)
+  if (contagem === null || contagem > QUANTIDADE_MAXIMA_ESTOQUE) {
+    return {
+      valida: false,
+      erro: `Digite um inteiro de 0 a ${QUANTIDADE_MAXIMA_ESTOQUE}`,
+    }
+  }
+  const diferenca = contagem - saldoSistema
+  if (diferenca === 0) {
+    return { valida: true, contagem, diferenca: 0, rotulo: 'Bateu', variante: 'bateu' }
+  }
+  if (diferenca > 0) {
+    return {
+      valida: true,
+      contagem,
+      diferenca,
+      rotulo: `Sobra (+${diferenca})`,
+      variante: 'sobra',
+    }
+  }
+  return {
+    valida: true,
+    contagem,
+    diferenca,
+    rotulo: `Diferença (${diferenca})`,
+    variante: 'diferenca',
+  }
+}
+
+/**
+ * Serializa contagens do inventário no formato esperado pelo contrato: codigo:contagem separados por vírgula.
+ */
+export function formatarContagensInventario(itens: ItemContagemInventario[]): string {
+  return itens.map((item) => `${item.codigo}:${item.contagem}`).join(',')
+}
+
+/**
+ * Valida o lote do inventário enviando apenas os produtos com contagem digitada.
+ */
+export function validarInventario(
+  contagens: Record<string, string>,
+  motivo: string,
+  observacao = '',
+): ResultadoValidacao<DadosInventario> {
+  const itens: ItemContagemInventario[] = []
+  for (const [codigo, texto] of Object.entries(contagens)) {
+    if (!texto.trim()) continue
+    const contagem = parseInteiroNaoNegativo(texto)
+    if (contagem === null || contagem > QUANTIDADE_MAXIMA_ESTOQUE) {
+      return {
+        ok: false,
+        erro: `Contagem inválida para o produto ${codigo} (use inteiro de 0 a ${QUANTIDADE_MAXIMA_ESTOQUE}).`,
+      }
+    }
+    itens.push({ codigo, contagem })
+  }
+
+  if (itens.length === 0) {
+    return {
+      ok: false,
+      erro: 'Preencha a contagem física de pelo menos um produto.',
+    }
+  }
+  if (itens.length > 100) {
+    return {
+      ok: false,
+      erro: 'Envie no máximo 100 produtos por conferência de inventário.',
+    }
+  }
+
+  const motivoValido = OPCOES_MOTIVO_INVENTARIO.find((op) => op.valor === motivo)
+  if (!motivoValido) {
+    return { ok: false, erro: 'Selecione o motivo do ajuste.' }
+  }
+
+  const obs = validarObservacaoOpcional(observacao)
+  if (!obs.ok) return obs
+
+  return {
+    ok: true,
+    dados: {
+      itens,
+      motivo: motivoValido.valor,
+      observacao: obs.dados,
     },
   }
 }
@@ -158,7 +366,7 @@ export function formatarCentavosParaInput(centavos: number): string {
  */
 export function descreverTipoMovimento(tipo: TipoMovimento): {
   rotulo: string
-  variante: 'positivo' | 'alerta' | 'erro' | 'neutro'
+  variante: 'positivo' | 'alerta' | 'erro' | 'neutro' | 'escuro'
 } {
   switch (tipo) {
     case 'cadastro':
@@ -167,6 +375,8 @@ export function descreverTipoMovimento(tipo: TipoMovimento): {
       return { rotulo: 'Entrada', variante: 'positivo' }
     case 'saida':
       return { rotulo: 'Saída', variante: 'alerta' }
+    case 'inventario':
+      return { rotulo: 'Inventário', variante: 'escuro' }
     case 'venda':
       return { rotulo: 'Venda', variante: 'positivo' }
     case 'pagamento_recusado':
@@ -193,8 +403,12 @@ export function mensagemErroEstoque(codigo: CodigoErroApi, fallback?: string): s
   switch (codigo) {
     case 'EM_USO':
       return 'Esse produto está num carrinho aberto'
+    case 'PAGAMENTO_PENDENTE':
+      return 'Tem um pagamento em andamento no caixa — finalize ou desista antes de ajustar o estoque'
     case 'DUPLICADO':
       return 'Já existe um produto cadastrado com esse código'
+    case 'EAN_INVALIDO':
+      return 'Código inválido — confira os números ou o dígito verificador'
     case 'INVALIDO':
       return fallback || 'Confira os dados preenchidos no formulário'
     case 'SEM_ESTOQUE':

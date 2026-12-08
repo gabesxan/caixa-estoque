@@ -40,6 +40,7 @@ export function ProdutoDialog({
   const [custoReais, setCustoReais] = useState('')
   const [quantidade, setQuantidade] = useState('0')
   const [estoqueMinimo, setEstoqueMinimo] = useState('5')
+  const [restritoIdade, setRestritoIdade] = useState(false)
   const [erroLocal, setErroLocal] = useState<string | null>(null)
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export function ProdutoDialog({
         ? formatarCentavosParaInput(produtoEdicao.custo_centavos)
         : '',
     )
+    setRestritoIdade(Boolean(produtoEdicao?.restrito_idade))
     if (produtoEdicao) {
       setCodigo(produtoEdicao.codigo)
       setNome(produtoEdicao.nome)
@@ -75,6 +77,7 @@ export function ProdutoDialog({
         precoReais,
         estoqueMinimo,
         custoReais,
+        restritoIdade,
       })
       if (!validacao.ok) {
         setErroLocal(validacao.erro)
@@ -98,6 +101,7 @@ export function ProdutoDialog({
       custoReais,
       quantidade,
       estoqueMinimo,
+      restritoIdade,
     })
     if (!validacao.ok) {
       setErroLocal(validacao.erro)
@@ -198,32 +202,59 @@ export function ProdutoDialog({
             </div>
           </div>
 
-          <div className="campo-grupo">
-            <label htmlFor="prod-custo">Custo unitário (R$)</label>
-            <input
-              id="prod-custo"
-              className="campo-input-gerente mono-num"
-              inputMode="decimal"
-              value={custoReais}
-              onChange={(e) => setCustoReais(e.target.value)}
-              placeholder="Opcional · Ex.: 3,20"
-              disabled={salvando}
-            />
-          </div>
-          {!modoEdicao && (
+          {modoEdicao ? (
             <div className="campo-grupo">
-              <label htmlFor="prod-qtd">Quantidade inicial</label>
+              <label htmlFor="prod-custo">Custo unitário (R$)</label>
               <input
-                id="prod-qtd"
-                type="text"
-                inputMode="numeric"
+                id="prod-custo"
                 className="campo-input-gerente mono-num"
-                value={quantidade}
-                onChange={(e) => setQuantidade(e.target.value)}
+                inputMode="decimal"
+                value={custoReais}
+                onChange={(e) => setCustoReais(e.target.value)}
+                placeholder="Opcional · Ex.: 3,20"
                 disabled={salvando}
               />
             </div>
+          ) : (
+            <div className="campo-duplo">
+              <div className="campo-grupo">
+                <label htmlFor="prod-custo">Custo unitário (R$)</label>
+                <input
+                  id="prod-custo"
+                  className="campo-input-gerente mono-num"
+                  inputMode="decimal"
+                  value={custoReais}
+                  onChange={(e) => setCustoReais(e.target.value)}
+                  placeholder="Opcional · Ex.: 3,20"
+                  disabled={salvando}
+                />
+              </div>
+
+              <div className="campo-grupo">
+                <label htmlFor="prod-qtd">Quantidade inicial</label>
+                <input
+                  id="prod-qtd"
+                  type="text"
+                  inputMode="numeric"
+                  className="campo-input-gerente mono-num"
+                  value={quantidade}
+                  onChange={(e) => setQuantidade(e.target.value)}
+                  disabled={salvando}
+                />
+              </div>
+            </div>
           )}
+
+          <label className="campo-checkbox" htmlFor="prod-restrito-idade">
+            <input
+              id="prod-restrito-idade"
+              type="checkbox"
+              checked={restritoIdade}
+              onChange={(e) => setRestritoIdade(e.target.checked)}
+              disabled={salvando}
+            />
+            <span>Produto +18 (exige conferência do atendente)</span>
+          </label>
 
           <div className="dialog-rodape">
             <Dialog.Close>

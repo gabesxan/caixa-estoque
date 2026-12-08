@@ -121,4 +121,81 @@ describe('controllers/useEstoque', () => {
       expect(res.erro).toBe('Esse produto está num carrinho aberto')
     })
   })
+
+  it('envia motivo na saída e confirma inventário tratando 409 PAGAMENTO_PENDENTE', async () => {
+    const catalogo = [PRODUTO_AGUA, PRODUTO_PAO]
+    let pagamentoPendente = false
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      const metodo = init?.method ?? 'GET'
+      if (url === '/api/resumo') return respostaJson(RESUMO)
+      if (url.startsWith('/api/produtos') && metodo === 'GET') {
+        return respostaJson({ produtos: catalogo, total: catalogo.length })
+      }
+      if (url === '/api/produtos/7891/saida' && metodo === 'POST') {
+        expect(init?.body).toBe('quantidade=2&motivo=avaria&observacao=Lacre+rompido')
+        return respostaJson({ ...PRODUTO_AGUA, quantidade: 38 })
+      }
+      if (url === '/api/inventario' && metodo === 'POST') {
+        if (pagamentoPendente) {
+          return respostaJson(
+            { erro: 'Tem um pagamento em andamento', codigo: 'PAGAMENTO_PENDENTE' },
+            409,
+          )
+        }
+        expect(init?.body).toBe(
+          'contagens=7891%3A42&motivo=erro_contagem&observacao=Confer%C3%AAncia',
+        )
+        return respostaJson({
+          inventario: {
+            conferidos: 1,
+            ajustados: 1,
+            motivo: 'erro_contagem',
+            observacao: 'Conferência',
+            itens: [
+              {
+                codigo: '7891',
+                nome: PRODUTO_AGUA.nome,
+                saldo_anterior: 40,
+                contagem: 42,
+                diferenca: 2,
+              },
+            ],
+          },
+        })
+      }
+      if (url === '/api/movimentacoes') return respostaJson({ movimentacoes: [] })
+      if (url === '/api/vendas') return respostaJson({ vendas: [], total: 0 })
+      return respostaJson({}, 404)
+    })
+
+    const { result } = renderHook(() => useEstoque())
+    await waitFor(() => expect(result.current.carregando).toBe(false))
+
+    await act(async () => {
+      const resSaida = await result.current.darSaida('7891', 2, 'avaria', 'Lacre rompido')
+      expect(resSaida.ok).toBe(true)
+    })
+
+    await act(async () => {
+      const resInv = await result.current.confirmarInventario({
+        itens: [{ codigo: '7891', contagem: 42 }],
+        motivo: 'erro_contagem',
+        observacao: 'Conferência',
+      })
+      expect(resInv.ok).toBe(true)
+      expect(resInv.inventario?.ajustados).toBe(1)
+    })
+
+    pagamentoPendente = true
+    await act(async () => {
+      const resBloq = await result.current.confirmarInventario({
+        itens: [{ codigo: '7891', contagem: 41 }],
+        motivo: 'avaria',
+      })
+      expect(resBloq.ok).toBe(false)
+      expect(resBloq.erro).toContain('pagamento em andamento')
+    })
+  })
 })

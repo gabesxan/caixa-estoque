@@ -5,13 +5,18 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstoque } from '../../controllers/useEstoque'
 import type { Produto, TipoMovimento } from '../../models/contrato'
-import { formatarMargemBruta, descreverTipoMovimento } from '../../models/estoque'
+import {
+  descreverTipoMovimento,
+  formatarMargemBruta,
+  rotuloMotivoEstoque,
+} from '../../models/estoque'
 import {
   formatarCentavos,
   formatarDataUnix,
   rotuloFormaPagamento,
 } from '../../models/formatadores'
 import { AvisoDeGravacao } from '../components/AvisoDeGravacao'
+import { InventarioPainel } from '../components/InventarioPainel'
 import { MaterialIcon, type MaterialIconName } from '../components/MaterialIcon'
 import {
   ConfirmarRemocaoDialog,
@@ -21,9 +26,15 @@ import {
 import { ProdutoDialog } from '../components/ProdutoDialog'
 import { ResumoPainel } from '../components/ResumoPainel'
 
-type AbaGerente = 'resumo' | 'produtos' | 'movimentacoes' | 'vendas'
+type AbaGerente = 'resumo' | 'produtos' | 'inventario' | 'movimentacoes' | 'vendas'
 
-const ORDEM_ABAS: AbaGerente[] = ['resumo', 'produtos', 'movimentacoes', 'vendas']
+const ORDEM_ABAS: AbaGerente[] = [
+  'resumo',
+  'produtos',
+  'inventario',
+  'movimentacoes',
+  'vendas',
+]
 
 function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
   switch (tipo) {
@@ -33,6 +44,8 @@ function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
       return 'arrow_upward'
     case 'saida':
       return 'arrow_downward'
+    case 'inventario':
+      return 'assignment'
     case 'venda':
       return 'shopping_cart'
     case 'remocao':
@@ -52,6 +65,13 @@ function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
     case 'item_removido':
       return 'remove'
   }
+}
+
+function rotuloMovimentoComMotivo(tipo: TipoMovimento, motivo?: string | null): string {
+  const base = descreverTipoMovimento(tipo).rotulo
+  if (tipo !== 'saida' && tipo !== 'inventario') return base
+  const motivoRotulo = rotuloMotivoEstoque(motivo)
+  return motivoRotulo ? `${base} · ${motivoRotulo}` : base
 }
 
 export function GerentePage() {
@@ -153,6 +173,17 @@ export function GerentePage() {
             <button
               type="button"
               role="tab"
+              aria-selected={aba === 'inventario'}
+              className={`aba-btn ${aba === 'inventario' ? 'ativa' : ''}`}
+              onClick={() => setAba('inventario')}
+            >
+              <MaterialIcon name="assignment" size={20} />
+              <span>Inventário</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={aba === 'movimentacoes'}
               className={`aba-btn ${aba === 'movimentacoes' ? 'ativa' : ''}`}
               onClick={() => setAba('movimentacoes')}
@@ -185,7 +216,7 @@ export function GerentePage() {
         </div>
 
         <div aria-live="assertive" aria-atomic="true">
-          {estoque.erro && (
+          {estoque.erro && aba !== 'inventario' && (
             <div className="banner-erro" role="alert">
               <MaterialIcon name="error" size={22} />
               <span>{estoque.erro}</span>
@@ -274,6 +305,12 @@ export function GerentePage() {
                         </td>
                         <td>
                           <span style={{ fontWeight: 700 }}>{produto.nome}</span>
+                          {produto.restrito_idade && (
+                            <span className="selo-restrito-tabela">
+                              <MaterialIcon name="verified_user" size={14} />
+                              +18
+                            </span>
+                          )}
                           {produto.estoque_baixo && (
                             <span className="selo-baixo">
                               <MaterialIcon name="warning" size={14} />
@@ -352,6 +389,14 @@ export function GerentePage() {
           </section>
         )}
 
+        {aba === 'inventario' && (
+          <InventarioPainel
+            produtos={estoque.todosProdutosGrafico}
+            salvando={estoque.salvando}
+            onConfirmar={estoque.confirmarInventario}
+          />
+        )}
+
         {aba === 'movimentacoes' && (
           <section className="card-painel" aria-label="Histórico de movimentações">
             <h2 className="painel-titulo">Movimentações recentes</h2>
@@ -372,6 +417,11 @@ export function GerentePage() {
                   <tbody>
                     {estoque.movimentacoes.map((mov, idx) => {
                       const desc = descreverTipoMovimento(mov.tipo)
+                      const rotulo = rotuloMovimentoComMotivo(mov.tipo, mov.motivo)
+                      const temTransicao =
+                        mov.tipo === 'inventario' &&
+                        mov.saldo_anterior != null &&
+                        mov.saldo_novo != null
                       return (
                         <tr key={`${mov.codigo}-${mov.data}-${idx}`}>
                           <td>
@@ -383,13 +433,27 @@ export function GerentePage() {
                                 name={iconeTipoMovimento(mov.tipo)}
                                 size={15}
                               />
-                              <span>{desc.rotulo}</span>
+                              <span>{rotulo}</span>
                             </span>
                           </td>
-                          <td style={{ fontWeight: 700 }}>{mov.nome}</td>
+                          <td>
+                            <div style={{ fontWeight: 700 }}>{mov.nome}</div>
+                            {mov.observacao && (
+                              <div className="mov-observacao">{mov.observacao}</div>
+                            )}
+                          </td>
                           <td className="mono-num">{mov.codigo}</td>
                           <td className="mono-num" style={{ fontWeight: 800 }}>
-                            {mov.quantidade}
+                            <div>
+                              {temTransicao && mov.quantidade > 0
+                                ? `+${mov.quantidade}`
+                                : mov.quantidade}
+                            </div>
+                            {temTransicao && (
+                              <div className="mov-transicao">
+                                de {mov.saldo_anterior} para {mov.saldo_novo}
+                              </div>
+                            )}
                           </td>
                           <td className="mono-num">{formatarDataUnix(mov.data)}</td>
                         </tr>
@@ -464,11 +528,8 @@ export function GerentePage() {
           setAcaoMovimento(null)
           restaurarFocoDialog()
         }}
-        onConfirmar={(tipo, codigo, qtd, custo) =>
-          tipo === 'entrada'
-            ? estoque.darEntrada(codigo, qtd, custo)
-            : estoque.darSaida(codigo, qtd)
-        }
+        onConfirmarEntrada={estoque.darEntrada}
+        onConfirmarSaida={estoque.darSaida}
       />
 
       <ConfirmarRemocaoDialog

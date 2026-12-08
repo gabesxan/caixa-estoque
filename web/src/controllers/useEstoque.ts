@@ -8,8 +8,11 @@ import {
   RESUMO_VAZIO,
   type DadosCadastroProduto,
   type DadosEdicaoProduto,
+  type DadosInventario,
+  type MotivoSaida,
   type Movimento,
   type Produto,
+  type ResultadoInventario,
   type ResumoEstoque,
   type Venda,
 } from '../models/contrato'
@@ -22,6 +25,7 @@ import {
   listarVendas,
   obterResumo,
   registrarEntradaEstoque,
+  registrarInventario,
   registrarSaidaEstoque,
   removerProduto,
 } from '../services/api'
@@ -29,6 +33,10 @@ import {
 export interface ResultadoAcaoEstoque {
   ok: boolean
   erro?: string
+}
+
+export interface ResultadoAcaoInventario extends ResultadoAcaoEstoque {
+  inventario?: ResultadoInventario
 }
 
 export function useEstoque() {
@@ -223,17 +231,48 @@ export function useEstoque() {
     [busca, recarregarTudo, soEstoqueBaixo, traduzirErro],
   )
 
-  /** Registra saída manual de unidades do estoque via POST /api/produtos/:codigo/saida. */
+  /** Registra saída manual de unidades do estoque com motivo obrigatório via POST /api/produtos/:codigo/saida. */
   const darSaida = useCallback(
-    async (codigo: string, quantidade: number): Promise<ResultadoAcaoEstoque> => {
+    async (
+      codigo: string,
+      quantidade: number,
+      motivo: MotivoSaida,
+      observacao?: string,
+    ): Promise<ResultadoAcaoEstoque> => {
       setSalvando(true)
       setErro(null)
       setAvisoSucesso(null)
       try {
-        const atualizado = await registrarSaidaEstoque(codigo, quantidade)
+        const atualizado = await registrarSaidaEstoque(
+          codigo,
+          quantidade,
+          motivo,
+          observacao,
+        )
         await recarregarTudo(busca, soEstoqueBaixo)
         setAvisoSucesso(`Saída de -${quantidade} em "${atualizado.nome}" registrada.`)
         return { ok: true }
+      } catch (err) {
+        const msg = traduzirErro(err)
+        setErro(msg)
+        return { ok: false, erro: msg }
+      } finally {
+        setSalvando(false)
+      }
+    },
+    [busca, recarregarTudo, soEstoqueBaixo, traduzirErro],
+  )
+
+  /** Registra conferência de inventário físico via POST /api/inventario e devolve o resultado para exibição fixa. */
+  const confirmarInventario = useCallback(
+    async (dados: DadosInventario): Promise<ResultadoAcaoInventario> => {
+      setSalvando(true)
+      setErro(null)
+      setAvisoSucesso(null)
+      try {
+        const resposta = await registrarInventario(dados)
+        await recarregarTudo(busca, soEstoqueBaixo)
+        return { ok: true, inventario: resposta.inventario }
       } catch (err) {
         const msg = traduzirErro(err)
         setErro(msg)
@@ -266,5 +305,6 @@ export function useEstoque() {
     excluirProduto,
     darEntrada,
     darSaida,
+    confirmarInventario,
   }
 }

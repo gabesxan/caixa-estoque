@@ -2,8 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { Dialog } from '@radix-ui/themes'
-import type { Produto } from '../../models/contrato'
-import { validarCustoOpcional, validarQuantidadeMovimento } from '../../models/estoque'
+import type { MotivoSaida, Produto } from '../../models/contrato'
+import {
+  OPCOES_MOTIVO_SAIDA,
+  validarCustoOpcional,
+  validarQuantidadeMovimento,
+  validarSaidaEstoque,
+} from '../../models/estoque'
 import type { ResultadoAcaoEstoque } from '../../controllers/useEstoque'
 import { MaterialIcon } from './MaterialIcon'
 
@@ -16,11 +21,16 @@ interface MovimentoDialogProps {
   acao: AcaoMovimentoPendente | null
   salvando: boolean
   onFechar: () => void
-  onConfirmar: (
-    tipo: 'entrada' | 'saida',
+  onConfirmarEntrada: (
     codigo: string,
     quantidade: number,
     custoCentavos?: number,
+  ) => Promise<ResultadoAcaoEstoque>
+  onConfirmarSaida: (
+    codigo: string,
+    quantidade: number,
+    motivo: MotivoSaida,
+    observacao?: string,
   ) => Promise<ResultadoAcaoEstoque>
 }
 
@@ -28,35 +38,67 @@ export function MovimentoDialog({
   acao,
   salvando,
   onFechar,
-  onConfirmar,
+  onConfirmarEntrada,
+  onConfirmarSaida,
 }: MovimentoDialogProps) {
   const [custoReais, setCustoReais] = useState('')
   const [quantidadeTexto, setQuantidadeTexto] = useState('1')
+  const [motivoSaida, setMotivoSaida] = useState('')
+  const [observacaoSaida, setObservacaoSaida] = useState('')
   const [erroLocal, setErroLocal] = useState<string | null>(null)
 
   useEffect(() => {
     if (acao) {
       setCustoReais('')
       setQuantidadeTexto('1')
+      setMotivoSaida('')
+      setObservacaoSaida('')
       setErroLocal(null)
     }
   }, [acao])
 
+  const ehSaida = acao?.tipo === 'saida'
+  const botaoDesabilitado = salvando || (ehSaida && !motivoSaida)
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!acao) return
+
+    if (acao.tipo === 'saida') {
+      const validacao = validarSaidaEstoque({
+        quantidade: quantidadeTexto,
+        motivo: motivoSaida,
+        observacao: observacaoSaida,
+      })
+      if (!validacao.ok) {
+        setErroLocal(validacao.erro)
+        return
+      }
+      const res = await onConfirmarSaida(
+        acao.produto.codigo,
+        validacao.dados.quantidade,
+        validacao.dados.motivo,
+        validacao.dados.observacao,
+      )
+      if (res.ok) {
+        onFechar()
+      } else if (res.erro) {
+        setErroLocal(res.erro)
+      }
+      return
+    }
+
     const validacao = validarQuantidadeMovimento(quantidadeTexto)
     if (!validacao.ok) {
       setErroLocal(validacao.erro)
       return
     }
-    const custo = validarCustoOpcional(acao.tipo === 'entrada' ? custoReais : '')
+    const custo = validarCustoOpcional(custoReais)
     if (!custo.ok) {
       setErroLocal(custo.erro)
       return
     }
-    const res = await onConfirmar(
-      acao.tipo,
+    const res = await onConfirmarEntrada(
       acao.produto.codigo,
       validacao.dados,
       custo.dados,
@@ -113,7 +155,7 @@ export function MovimentoDialog({
             />
           </div>
 
-          {acao?.tipo === 'entrada' && (
+          {acao?.tipo === 'entrada' ? (
             <div className="campo-grupo">
               <label htmlFor="entrada-custo">Custo desta entrada (R$)</label>
               <input
@@ -130,6 +172,49 @@ export function MovimentoDialog({
                 Se preencher, atualiza o custo do produto.
               </small>
             </div>
+          ) : (
+            <>
+              <div className="campo-grupo">
+                <label htmlFor="saida-motivo">Motivo da saída</label>
+                <select
+                  id="saida-motivo"
+                  className="campo-select-gerente"
+                  value={motivoSaida}
+                  onChange={(e) => {
+                    setMotivoSaida(e.target.value)
+                    setErroLocal(null)
+                  }}
+                  disabled={salvando}
+                >
+                  <option value="">Selecione o motivo...</option>
+                  {OPCOES_MOTIVO_SAIDA.map((op) => (
+                    <option key={op.valor} value={op.valor}>
+                      {op.rotulo}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="campo-grupo">
+                <label htmlFor="saida-observacao">Observação</label>
+                <input
+                  id="saida-observacao"
+                  type="text"
+                  maxLength={100}
+                  className="campo-input-gerente"
+                  placeholder="Opcional · recomendada quando o motivo for Outro"
+                  aria-describedby="saida-obs-ajuda"
+                  value={observacaoSaida}
+                  onChange={(e) => setObservacaoSaida(e.target.value)}
+                  disabled={salvando}
+                />
+                <small id="saida-obs-ajuda">
+                  {motivoSaida === 'outro'
+                    ? 'Recomendada em Outro (até 100 bytes, sem ponto e vírgula).'
+                    : 'Opcional (até 100 bytes, sem ponto e vírgula).'}
+                </small>
+              </div>
+            </>
           )}
           <div className="dialog-rodape">
             <Dialog.Close>
@@ -137,12 +222,16 @@ export function MovimentoDialog({
                 Cancelar
               </button>
             </Dialog.Close>
-            <button type="submit" className="btn-novo-produto" disabled={salvando}>
+            <button
+              type="submit"
+              className="btn-novo-produto"
+              disabled={botaoDesabilitado}
+            >
               {salvando
                 ? 'Salvando...'
-                : acao?.tipo === 'entrada'
-                  ? 'Confirmar entrada'
-                  : 'Confirmar saída'}
+                : ehSaida
+                  ? 'Registrar saída'
+                  : 'Confirmar entrada'}
             </button>
           </div>
         </form>

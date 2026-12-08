@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatarMargemBruta,
-  validarCustoOpcional,
+  descreverDiferencaInventario,
   descreverTipoMovimento,
   formatarCentavosParaInput,
+  formatarContagensInventario,
+  formatarMargemBruta,
   mensagemErroEstoque,
+  rotuloMotivoEstoque,
   validarCadastroProduto,
+  validarCustoOpcional,
   validarEdicaoProduto,
+  validarInventario,
   validarQuantidadeMovimento,
+  validarSaidaEstoque,
 } from './estoque'
 
 describe('models/estoque', () => {
@@ -130,4 +135,113 @@ it('exibe margem positiva, negativa, zero e custo desconhecido', () => {
     '0,0%',
     '— sem custo',
   ])
+})
+
+it('inclui restrito_idade quando informado no cadastro e edição', () => {
+  const cadastro = validarCadastroProduto({
+    codigo: '7896045523412',
+    nome: 'Heineken 350ml',
+    precoReais: '5,99',
+    quantidade: '24',
+    estoqueMinimo: '6',
+    restritoIdade: true,
+  })
+  expect(cadastro.ok && cadastro.dados.restrito_idade).toBe(true)
+
+  const edicao = validarEdicaoProduto({
+    nome: 'Heineken 350ml',
+    precoReais: '5,99',
+    estoqueMinimo: '6',
+    restritoIdade: false,
+  })
+  expect(edicao.ok && edicao.dados.restrito_idade).toBe(false)
+})
+
+it('exige motivo válido e valida observação em bytes na saída manual', () => {
+  expect(
+    validarSaidaEstoque({
+      quantidade: '2',
+      motivo: '',
+      observacao: '',
+    }).ok,
+  ).toBe(false)
+
+  expect(
+    validarSaidaEstoque({
+      quantidade: '2',
+      motivo: 'avaria',
+      observacao: 'garrafa; quebrada',
+    }).ok,
+  ).toBe(false)
+
+  // 51 caracteres acentuados em UTF-8 ultrapassam 100 bytes.
+  expect(
+    validarSaidaEstoque({
+      quantidade: '2',
+      motivo: 'avaria',
+      observacao: 'á'.repeat(51),
+    }).ok,
+  ).toBe(false)
+
+  expect(
+    validarSaidaEstoque({
+      quantidade: '3',
+      motivo: 'vencimento',
+      observacao: '  lote vencido  ',
+    }),
+  ).toEqual({
+    ok: true,
+    dados: { quantidade: 3, motivo: 'vencimento', observacao: 'lote vencido' },
+  })
+})
+
+it('calcula diferenças do inventário e envia somente itens preenchidos', () => {
+  expect(descreverDiferencaInventario(10, '')).toBeNull()
+  expect(descreverDiferencaInventario(10, 'abc')?.valida).toBe(false)
+  expect(descreverDiferencaInventario(10, '10')).toMatchObject({
+    valida: true,
+    diferenca: 0,
+    rotulo: 'Bateu',
+    variante: 'bateu',
+  })
+  expect(descreverDiferencaInventario(10, '16')).toMatchObject({
+    valida: true,
+    diferenca: 6,
+    rotulo: 'Sobra (+6)',
+    variante: 'sobra',
+  })
+  expect(descreverDiferencaInventario(10, '8')).toMatchObject({
+    valida: true,
+    diferenca: -2,
+    rotulo: 'Diferença (-2)',
+    variante: 'diferenca',
+  })
+
+  expect(validarInventario({ '7891': '', '7892': '12' }, '', 'obs').ok).toBe(false)
+  expect(validarInventario({ '7891': '' }, 'erro_contagem', '').ok).toBe(false)
+
+  const valido = validarInventario(
+    { '7891': '30', '7892': '', '7893': '0' },
+    'erro_contagem',
+    'Contagem semanal',
+  )
+  expect(valido).toEqual({
+    ok: true,
+    dados: {
+      itens: [
+        { codigo: '7891', contagem: 30 },
+        { codigo: '7893', contagem: 0 },
+      ],
+      motivo: 'erro_contagem',
+      observacao: 'Contagem semanal',
+    },
+  })
+  if (valido.ok) {
+    expect(formatarContagensInventario(valido.dados.itens)).toBe('7891:30,7893:0')
+  }
+  expect(descreverTipoMovimento('inventario')).toEqual({
+    rotulo: 'Inventário',
+    variante: 'escuro',
+  })
+  expect(rotuloMotivoEstoque('perda_nao_registrada')).toBe('Perda não registrada')
 })

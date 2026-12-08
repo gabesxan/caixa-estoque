@@ -8,11 +8,14 @@ import {
   type CodigoErroApi,
   type DadosCadastroProduto,
   type DadosEdicaoProduto,
+  type DadosInventario,
   type FormaPagamento,
   type MensagemApi,
   type MotivoAtendimento,
+  type MotivoSaida,
   type PayloadErroApi,
   type Produto,
+  type RespostaInventario,
   type RespostaMovimentacoes,
   type RespostaPagamento,
   type RespostaProdutos,
@@ -21,6 +24,7 @@ import {
   type ResumoEstoque,
   type Venda,
 } from '../models/contrato'
+import { formatarContagensInventario } from '../models/estoque'
 
 const BASE_API = '/api'
 export const EVENTO_GRAVACAO = 'bip:gravacao'
@@ -126,6 +130,8 @@ export function criarProduto(dados: DadosCadastroProduto): Promise<Produto> {
       preco_centavos: dados.preco_centavos,
       quantidade: dados.quantidade,
       estoque_minimo: dados.estoque_minimo,
+      restrito_idade:
+        dados.restrito_idade === undefined ? undefined : dados.restrito_idade ? 1 : 0,
     }),
   )
 }
@@ -141,6 +147,8 @@ export function atualizarProduto(
       custo_centavos: dados.custo_centavos,
       preco_centavos: dados.preco_centavos,
       estoque_minimo: dados.estoque_minimo,
+      restrito_idade:
+        dados.restrito_idade === undefined ? undefined : dados.restrito_idade ? 1 : 0,
     }),
   )
 }
@@ -165,10 +173,29 @@ export function registrarEntradaEstoque(
 export function registrarSaidaEstoque(
   codigo: string,
   quantidade: number,
+  motivo: MotivoSaida,
+  observacao?: string,
 ): Promise<Produto> {
+  const obsLimpa = observacao?.trim()
   return requisitar<Produto>(
     `/produtos/${encodeURIComponent(codigo)}/saida`,
-    opcoesFormulario('POST', { quantidade }),
+    opcoesFormulario('POST', {
+      quantidade,
+      motivo,
+      observacao: obsLimpa || undefined,
+    }),
+  )
+}
+
+export function registrarInventario(dados: DadosInventario): Promise<RespostaInventario> {
+  const obsLimpa = dados.observacao?.trim()
+  return requisitar<RespostaInventario>(
+    '/inventario',
+    opcoesFormulario('POST', {
+      contagens: formatarContagensInventario(dados.itens),
+      motivo: dados.motivo,
+      observacao: obsLimpa || undefined,
+    }),
   )
 }
 

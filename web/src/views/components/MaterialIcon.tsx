@@ -3,6 +3,7 @@ import addSvg from '@material-symbols/svg-400/rounded/add.svg?raw'
 import arrowBackSvg from '@material-symbols/svg-400/rounded/arrow_back.svg?raw'
 import arrowDownwardSvg from '@material-symbols/svg-400/rounded/arrow_downward.svg?raw'
 import arrowUpwardSvg from '@material-symbols/svg-400/rounded/arrow_upward.svg?raw'
+import assignmentSvg from '@material-symbols/svg-400/rounded/assignment.svg?raw'
 import backspaceSvg from '@material-symbols/svg-400/rounded/backspace.svg?raw'
 import barChartSvg from '@material-symbols/svg-400/rounded/bar_chart.svg?raw'
 import barcodeScannerSvg from '@material-symbols/svg-400/rounded/barcode_scanner.svg?raw'
@@ -35,6 +36,7 @@ const ICONS = {
   arrow_back: arrowBackSvg,
   arrow_downward: arrowDownwardSvg,
   arrow_upward: arrowUpwardSvg,
+  assignment: assignmentSvg,
   backspace: backspaceSvg,
   bar_chart: barChartSvg,
   barcode_scanner: barcodeScannerSvg,

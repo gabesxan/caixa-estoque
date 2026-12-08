@@ -119,10 +119,16 @@ export interface RespostaVendas extends AvisoGravacao {
   total: number
 }
 
+export type MotivoSaida = 'avaria' | 'vencimento' | 'uso_interno' | 'outro'
+
+export type MotivoInventario =
+  'erro_contagem' | 'perda_nao_registrada' | 'avaria' | 'outro'
+
 export type TipoMovimento =
   | 'cadastro'
   | 'entrada'
   | 'saida'
+  | 'inventario'
   | 'venda'
   | 'remocao'
   | 'cancelamento'
@@ -138,10 +144,45 @@ export interface Movimento {
   nome: string
   quantidade: number
   data: number
+  motivo?: string | null
+  observacao?: string | null
+  saldo_anterior?: number | null
+  saldo_novo?: number | null
 }
 
 export interface RespostaMovimentacoes extends AvisoGravacao {
   movimentacoes: Movimento[]
+}
+
+export interface ItemContagemInventario {
+  codigo: string
+  contagem: number
+}
+
+export interface DadosInventario {
+  itens: ItemContagemInventario[]
+  motivo: MotivoInventario
+  observacao?: string
+}
+
+export interface ItemResultadoInventario {
+  codigo: string
+  nome: string
+  saldo_anterior: number
+  contagem: number
+  diferenca: number
+}
+
+export interface ResultadoInventario {
+  conferidos: number
+  ajustados: number
+  motivo: MotivoInventario
+  observacao: string | null
+  itens: ItemResultadoInventario[]
+}
+
+export interface RespostaInventario extends AvisoGravacao {
+  inventario: ResultadoInventario
 }
 
 export interface ResumoEstoque extends AvisoGravacao {

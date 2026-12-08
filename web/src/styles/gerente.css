@@ -376,6 +376,33 @@
   color: var(--cor-tinta);
 }
 
+.badge-mov.escuro {
+  background: var(--cor-tinta);
+  color: #ffffff;
+}
+
+.selo-restrito-tabela {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f97316;
+  color: #16161a;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mov-observacao,
+.mov-transicao {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--cor-tinta-suave);
+  margin-top: 2px;
+}
+
 /* --- Formulários dentro do Dialog Radix --- */
 .dialog-form {
   display: flex;
@@ -396,7 +423,8 @@
   color: var(--cor-tinta);
 }
 
-.campo-input-gerente {
+.campo-input-gerente,
+.campo-select-gerente {
   min-height: 48px;
   padding: 0 14px;
   border-radius: var(--raio-sm);
@@ -410,6 +438,212 @@
 
 .campo-input-gerente.mono-num {
   font-family: var(--fonte-mono);
+}
+
+.campo-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--raio-sm);
+  border: 1.5px solid var(--cor-borda);
+  background: var(--cor-fundo);
+  color: var(--cor-tinta);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.campo-checkbox input {
+  width: 20px;
+  height: 20px;
+  accent-color: #16161a;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* --- Aba Inventário físico --- */
+.inventario-subtitulo {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--cor-tinta-suave);
+}
+
+.inventario-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inventario-filtros-rapidos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-filtro-baixo.ativo-escuro {
+  border-color: var(--cor-tinta);
+  background: var(--cor-tinta);
+  color: #ffffff;
+}
+
+.checkbox-inventario {
+  width: 20px;
+  height: 20px;
+  accent-color: #16161a;
+  cursor: pointer;
+}
+
+.campo-contagem {
+  width: 140px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--raio-sm);
+  border: 2px solid var(--cor-tinta);
+  background: var(--cor-fundo);
+  color: var(--cor-tinta);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.campo-contagem.tem-erro {
+  border-color: var(--cor-alerta);
+  background: var(--cor-alerta-clara);
+}
+
+.badge-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.badge-diff.bateu {
+  background: #ece8df;
+  color: var(--cor-tinta);
+}
+
+.badge-diff.sobra {
+  background: #15803d;
+  color: #ffffff;
+}
+
+.badge-diff.diferenca {
+  background: #f97316;
+  color: #16161a;
+}
+
+.inventario-rodape-fixo {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--raio-md);
+  border: 2px solid var(--cor-tinta);
+  background: var(--cor-card);
+  box-shadow: var(--sombra-recibo);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inventario-rodape-campos {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(240px, 1.3fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.inventario-rodape-acao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.inventario-contagem-resumo {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--cor-tinta-suave);
+  white-space: nowrap;
+}
+
+.card-resultado-inventario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.resultado-inventario-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed var(--cor-borda);
+}
+
+.resultado-inventario-titulo {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--cor-tinta);
+}
+
+.resultado-inventario-meta {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  color: var(--cor-tinta-suave);
+}
+
+.lista-resultado-inventario {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item-resultado-inventario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--raio-sm);
+  border: 1.5px solid var(--cor-borda);
+  background: var(--cor-fundo);
+}
+
+.btn-novo-produto:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@media (max-width: 980px) {
+  .inventario-rodape-campos {
+    grid-template-columns: 1fr;
+  }
+
+  .inventario-rodape-acao {
+    justify-content: space-between;
+  }
 }
 
 .campo-duplo {

@@ -22,7 +22,7 @@
 | RES_EAN_INVALIDO           | 400  | EAN_INVALIDO             |
 | rota inexistente           | 404  | ROTA_INEXISTENTE         |
 
-**Código de barras (EAN):** um código com só dígitos e 8 ou 13 caracteres é EAN-8 ou EAN-13, e o dígito verificador tem de bater (`dv = (10 - soma % 10) % 10`, com pesos 3 e 1 alternados a partir do dígito da direita, sem contar o próprio dígito verificador). Se não bater, a resposta é `400 EAN_INVALIDO`, tanto no cadastro (`POST /api/produtos`) quanto ao incluir no carrinho (`POST /api/carrinho/itens`), que valida antes de buscar. Qualquer outro código (letras, outros tamanhos, 12 ou 14 dígitos) é código interno da loja e é aceito. Zeros à esquerda fazem parte do código.
+**Código de barras (EAN):** um código com só dígitos e 8 ou 13 caracteres é EAN-8 ou EAN-13, e o dígito verificador tem de bater (`dv = (10 - soma % 10) % 10`, com pesos 3 e 1 alternados a partir do dígito da direita, sem contar o próprio dígito verificador). Se não bater, a resposta é `400 EAN_INVALIDO`, tanto no cadastro (`POST /api/produtos`) quanto ao incluir no carrinho (`POST /api/carrinho/itens`), que valida antes de buscar. Qualquer outro código de 1 a 31 letras ou dígitos ASCII (outros tamanhos, 12 ou 14 dígitos, letras) é código interno da loja e é aceito. Hífen, ponto, espaço e acentos não são aceitos (`400 INVALIDO`); o front usa a mesma regra. Zeros à esquerda fazem parte do código.
 
 ## Objetos
 

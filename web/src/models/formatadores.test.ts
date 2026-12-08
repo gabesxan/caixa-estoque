@@ -21,7 +21,10 @@ describe('models/formatadores', () => {
   it('normaliza e valida códigos de barras', () => {
     expect(normalizarCodigo('  7891000100103  ')).toBe('7891000100103')
     expect(validarCodigo('7891000100103')).toBe(true)
-    expect(validarCodigo('SKU-01_A')).toBe(true)
+    expect(validarCodigo('SKU01A')).toBe(true)
+    expect(validarCodigo('QA-1')).toBe(false)
+    expect(validarCodigo('A'.repeat(31))).toBe(true)
+    expect(validarCodigo('A'.repeat(32))).toBe(false)
     expect(validarCodigo('')).toBe(false)
     expect(validarCodigo('   ')).toBe(false)
     expect(validarCodigo('com espaco')).toBe(false)

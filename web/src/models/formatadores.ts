@@ -25,12 +25,13 @@ export function normalizarCodigo(entrada: string): string {
 }
 
 /**
- * Valida se um código tem formato aceitável (1 a 64 caracteres sem espaços internos).
+ * Valida o código com a MESMA regra da API em C (produto_validar):
+ * 1 a 31 letras ou dígitos ASCII, sem espaço, hífen, ponto ou acento.
+ * O dígito verificador do EAN é conferido só na API.
  */
 export function validarCodigo(entrada: string): boolean {
   const limpo = normalizarCodigo(entrada)
-  if (limpo.length === 0 || limpo.length > 64) return false
-  return /^[A-Za-z0-9._-]+$/.test(limpo)
+  return /^[A-Za-z0-9]{1,31}$/.test(limpo)
 }
 
 /**

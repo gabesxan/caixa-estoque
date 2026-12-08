@@ -1,0 +1,208 @@
+:root {
+  --papel: #f6f3ec;
+  --aro: rgba(255, 255, 255, 0.8);
+  --reflexo: inset 0 1px 1px white, inset 0 -1px 2px #63786d38, 0 4px 16px #243f3610;
+  --superficie: linear-gradient(142deg, #ffffffbc, #ffffff60 58%, #eff7f3a3);
+}
+.optica-vidro {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.totem-shell {
+  isolation: isolate;
+  position: relative;
+  background: var(--papel);
+}
+.totem-shell::before {
+  content: '';
+  position: absolute;
+  inset: -8%;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 15% 20%, #bbf7d0b0, transparent 46%),
+    radial-gradient(ellipse at 79% 82%, #fed7aa9c, transparent 47%),
+    radial-gradient(ellipse at 70% 27%, #16a34a28, transparent 28%),
+    linear-gradient(#497b5710 1px, transparent 1px),
+    linear-gradient(90deg, #497b5710 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    auto,
+    24px 24px,
+    24px 24px;
+  animation: deriva 24s ease-in-out infinite alternate;
+}
+@keyframes deriva {
+  to {
+    transform: translate(2.5%, 1.5%) scale(1.03);
+  }
+}
+.totem-shell .totem-topo,
+.card-inicio,
+.teclado-card,
+.cupom-shell,
+.cupom-rodape,
+.card-pagamento,
+.recibo-papel,
+.atendente-card {
+  position: relative;
+  isolation: isolate;
+  background: var(--superficie);
+  border: 1px solid var(--aro);
+  border-radius: 24px;
+  box-shadow: var(--reflexo);
+}
+.lente-vidro {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.lente-vidro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 9px;
+  border-radius: inherit;
+  backdrop-filter: url(#lente-bip);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.totem-shell .totem-topo {
+  margin: 8px 16px 0;
+  padding: 5px 18px;
+  border-radius: 999px;
+}
+.card-inicio {
+  padding: clamp(36px, 5vw, 68px);
+  max-width: 680px;
+}
+.card-leitor,
+.painel-professor,
+.painel-demo-atendente {
+  background: #ffffffc9;
+  border: 1px solid var(--aro);
+  border-radius: 20px;
+  box-shadow: var(--reflexo);
+}
+.tecla-btn {
+  background: var(--superficie);
+  border: 1px solid #aab8ad;
+  border-radius: 18px;
+  box-shadow: var(--reflexo);
+  backdrop-filter: url(#lente-bip) blur(1px);
+}
+.btn-primario-grande,
+.btn-bipar,
+.marca-bip-carimbo {
+  background-color: #15803d;
+}
+.btn-primario-grande {
+  border: 1px solid #146d36;
+  box-shadow:
+    inset 0 1px 1px #ffffff80,
+    0 4px 12px #1d653228;
+  border-radius: 20px;
+  transition: scale 260ms cubic-bezier(0.2, 1.55, 0.45, 1);
+}
+.btn-primario-grande:active:not(:disabled) {
+  scale: 0.94;
+}
+.btn-qtd {
+  border-radius: 999px;
+  transition: scale 200ms cubic-bezier(0.2, 1.5, 0.45, 1);
+}
+.btn-qtd:active:not(:disabled) {
+  scale: 0.9;
+}
+.qtd-valor {
+  animation: contar 160ms ease-out;
+}
+@keyframes contar {
+  from {
+    transform: translateY(5px);
+  }
+}
+.cupom-rodape {
+  border-radius: 20px 20px 0 0;
+}
+.total-valor,
+.item-cupom-subtotal,
+.estado-total strong {
+  background: #fbfaf6;
+  border-radius: 8px;
+  color: #16161a;
+}
+.item-cupom-flash {
+  background: linear-gradient(115deg, #dcfce7, white, #bbf7d0);
+}
+.recibo-papel {
+  animation: aprovar 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes aprovar {
+  0% {
+    transform: scale(0.96);
+  }
+  30% {
+    transform: scale(0.94);
+  }
+}
+.estado-mensagem.recusado {
+  animation: recusar 240ms ease-out;
+  background: #fee2e2;
+}
+@keyframes recusar {
+  25%,
+  75% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+.bloco-troco-arcade {
+  background: #16161ae8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .totem-shell::before,
+  .recibo-papel,
+  .estado-mensagem.recusado,
+  .qtd-valor {
+    animation: none;
+  }
+  .btn-qtd:active,
+  .btn-primario-grande:active {
+    scale: 1;
+  }
+  .lente-vidro::after {
+    backdrop-filter: none;
+  }
+}
+/* Aplicar a lente no próprio painel permite amostrar a página antes da pintura dos filhos. */
+@supports (backdrop-filter: url(#lente-bip)) {
+  :is(
+    .card-inicio,
+    .cupom-shell,
+    .card-pagamento,
+    .recibo-papel,
+    .atendente-card,
+    .teclado-card,
+    .cupom-rodape,
+    .totem-shell .totem-topo
+  ) {
+    backdrop-filter: url(#lente-bip) blur(1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tecla-btn:active {
+    transform: none !important;
+  }
+}

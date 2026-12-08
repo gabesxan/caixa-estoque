@@ -10,6 +10,7 @@ import '@radix-ui/themes/styles.css'
 import './styles/tokens.css'
 import './styles/totem.css'
 import './styles/gerente.css'
+import './styles/vidro.css'
 import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(

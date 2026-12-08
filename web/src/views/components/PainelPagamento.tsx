@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Tela de pagamento (Dinheiro, Cartão, Pix).
 // No dinheiro, calcula o troco ao vivo e oferece atalhos de notas + teclado numérico.
 
@@ -73,6 +74,7 @@ export function PainelPagamento({
     <main className="tela-pagamento" aria-label="Pagamento da compra">
       <h1 className="sr-only">Pagamento da compra no totem Bip!</h1>
       <section className="card-pagamento">
+        <Vidro />
         <div className="selo-demo-topo">
           <MaterialIcon name="info" size={16} />
           Pagamento de demonstração · sem cobrança real

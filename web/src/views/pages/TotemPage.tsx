@@ -1,9 +1,10 @@
+import { Vidro } from '../components/Vidro'
 // Camada VIEW (MVC) — Página principal do Totem de Autoatendimento (rota /).
 // Consome o controller useCaixa() e alterna entre início, passando compras, pagamento e recibo.
 
 import { useEffect, useRef, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { motion, useAnimate } from 'motion/react'
+import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import { useCaixa } from '../../controllers/useCaixa'
 import { formatarCentavos } from '../../models/formatadores'
 import { CarrinhoRecibo } from '../components/CarrinhoRecibo'
@@ -17,6 +18,7 @@ import { EstadoPagamento } from '../components/EstadoPagamento'
 import { AtendenteOverlay } from '../components/AtendenteOverlay'
 
 export function TotemPage() {
+  const reduzirMovimento = useReducedMotion()
   const caixa = useCaixa()
   const botaoInicioRef = useRef<HTMLButtonElement>(null)
   const campoCodigoRef = useRef<HTMLInputElement>(null)
@@ -38,13 +40,13 @@ export function TotemPage() {
 
   // Microinteração 2: erro faz shake ±6 px no campo sem desmontar o input (preserva o foco).
   useEffect(() => {
-    if (!caixa.erro || !linhaCodigoScope.current) return
+    if (reduzirMovimento || !caixa.erro || !linhaCodigoScope.current) return
     void animarLinhaCodigo(
       linhaCodigoScope.current,
       { x: [0, -6, 6, -6, 6, 0] },
       { duration: 0.28 },
     )
-  }, [caixa.erro, animarLinhaCodigo, linhaCodigoScope])
+  }, [reduzirMovimento, caixa.erro, animarLinhaCodigo, linhaCodigoScope])
 
   function handleSubmitCodigo(e: FormEvent) {
     e.preventDefault()
@@ -54,6 +56,7 @@ export function TotemPage() {
   return (
     <div className="totem-shell">
       <header className="totem-topo">
+        <Vidro />
         <div className="marca-bip">
           <span className="marca-bip-logo">
             <span className="marca-bip-carimbo">Bip!</span>
@@ -101,6 +104,7 @@ export function TotemPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
           >
+            <Vidro />
             <span className="selo-inicio">
               <MaterialIcon name="barcode_scanner" size={18} />
               Autoatendimento rápido
@@ -213,6 +217,7 @@ export function TotemPage() {
             </form>
 
             <div className="teclado-card">
+              <Vidro />
               <TecladoNumerico
                 desabilitado={caixa.carregando}
                 onDigito={caixa.digitarTecla}

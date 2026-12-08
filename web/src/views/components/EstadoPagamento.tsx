@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 import { useEffect, useRef } from 'react'
 import type { Pagamento, ResultadoSimulacaoPagamento } from '../../models/contrato'
 import { formatarCentavos } from '../../models/formatadores'
@@ -31,6 +32,7 @@ export function EstadoPagamento({
   return (
     <main className="tela-pagamento">
       <section className="card-pagamento estado-pagamento">
+        <Vidro />
         <div className="selo-demo-topo">
           <MaterialIcon name="info" size={16} />
           Pagamento de demonstração · sem cobrança real

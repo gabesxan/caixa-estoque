@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Overlay "Atendente a caminho!" (C3).
 // Exibido sobre o totem sem perder o carrinho enquanto o atendente vem ajudar ou liberar +18.
 
@@ -39,6 +40,7 @@ export function AtendenteOverlay({
       aria-labelledby="titulo-atendente-overlay"
     >
       <section className="atendente-card">
+        <Vidro />
         <span className="selo-motivo-atendente">
           <MaterialIcon name="notifications_active" size={18} />
           <span>{rotuloMotivoAtendimento(atendimento.motivo)}</span>

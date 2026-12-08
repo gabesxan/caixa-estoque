@@ -16,6 +16,7 @@ import { TecladoNumerico } from '../components/TecladoNumerico'
 
 import { EstadoPagamento } from '../components/EstadoPagamento'
 import { AtendenteOverlay } from '../components/AtendenteOverlay'
+import { FilaPainel } from '../components/FilaPainel'
 
 export function TotemPage() {
   const reduzirMovimento = useReducedMotion()
@@ -80,6 +81,7 @@ export function TotemPage() {
         </nav>
       </header>
       <AvisoDeGravacao />
+      <FilaPainel />
       {caixa.carrinho.atendimento && (
         <AtendenteOverlay
           atendimento={caixa.carrinho.atendimento}

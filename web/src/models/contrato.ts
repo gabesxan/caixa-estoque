@@ -219,6 +219,8 @@ export type CodigoErroApi =
   | 'SEM_MEMORIA'
   | 'ERRO_ARQUIVO'
   | 'EAN_INVALIDO'
+  | 'FILA_VAZIA'
+  | 'CAIXA_OCUPADO'
   | 'ROTA_INEXISTENTE'
   | 'REDE'
   | 'DESCONHECIDO'
@@ -258,4 +260,17 @@ export const RESUMO_VAZIO: ResumoEstoque = {
   total_vendas: 0,
   faturamento_centavos: 0,
   gravacao_ok: true,
+}
+
+// Fila de clientes (GET/POST /api/fila e POST /api/fila/chamar).
+// Espelha a FILA dinâmica em C (model/fila_clientes.c): quem chega primeiro é atendido primeiro.
+export interface ClienteFila {
+  nome: string
+  senha: number
+}
+
+export interface RespostaFila {
+  atendendo: ClienteFila | null
+  fila: ClienteFila[]
+  tamanho: number
 }

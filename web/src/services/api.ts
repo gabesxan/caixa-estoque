@@ -17,6 +17,7 @@ import {
   type Produto,
   type RespostaInventario,
   type RespostaMovimentacoes,
+  type RespostaFila,
   type RespostaPagamento,
   type RespostaProdutos,
   type RespostaVendas,
@@ -295,4 +296,20 @@ export function liberarAtendenteApi(): Promise<Carrinho> {
   return requisitar<Carrinho>('/atendente/liberar', {
     method: 'POST',
   })
+}
+
+// ---- Fila de clientes ----
+
+export function obterFila(): Promise<RespostaFila> {
+  return requisitar<RespostaFila>('/fila')
+}
+
+/** Enqueue: o cliente entra no fim da fila e recebe a próxima senha. */
+export function entrarNaFila(nome: string): Promise<RespostaFila> {
+  return requisitar<RespostaFila>('/fila', opcoesFormulario('POST', { nome }))
+}
+
+/** Dequeue: chama o primeiro da fila para o caixa. */
+export function chamarProximoDaFila(): Promise<RespostaFila> {
+  return requisitar<RespostaFila>('/fila/chamar', { method: 'POST' })
 }

@@ -23,6 +23,14 @@ void contexto_iniciar(Contexto *contexto, const char *arquivo_csv)
     contexto->gravacao_ok = 1;
     contexto->caminhos_ok = historico_iniciar(&contexto->historico, arquivo_csv, NULL) == RES_OK;
     contexto->arquivo_csv = arquivo_csv; /* Guarda o endereço do texto, sem copiar. */
+    fila_clientes_iniciar(&contexto->fila);
+    contexto->atendido = NULL; /* caixa livre */
+}
+
+void contexto_encerrar_atendimento(Contexto *contexto)
+{
+    cliente_liberar(contexto->atendido); /* aceita NULL */
+    contexto->atendido = NULL;
 }
 
 /* Grava primeiro a venda (evidência do pagamento), depois estoque e eventos.
@@ -81,6 +89,8 @@ void contexto_registrar_venda(Contexto *contexto, const Venda *venda)
 void contexto_liberar(Contexto *contexto)
 {
     historico_liberar(&contexto->historico);
+    contexto_encerrar_atendimento(contexto);   /* cliente no caixa */
+    fila_clientes_liberar(&contexto->fila);    /* clientes que ainda esperam */
     carrinho_esvaziar(&contexto->carrinho);
     pilha_liberar(&contexto->vendas);
     estoque_liberar(&contexto->estoque);

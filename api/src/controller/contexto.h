@@ -5,6 +5,7 @@
 #include "model/persistencia.h"
 #include "model/historico.h"
 #include "model/pagamento.h"
+#include "model/fila_clientes.h"
 #include "http/servidor.h"
 
 typedef struct Contexto {
@@ -17,6 +18,9 @@ typedef struct Contexto {
     int gravacao_ok;
     int caminhos_ok;
     const char *arquivo_csv; /* Emprestado de argv ou literal de main. */
+    FilaClientes fila;   /* clientes esperando o caixa (FIFO, só em memória) */
+    Cliente *atendido;   /* cliente no caixa, ou NULL. A posse passa da fila
+                          * para cá em fila_clientes_chamar; o contexto libera. */
 } Contexto;
 
 /* Inicializa todas as estruturas do model como vazias e guarda o ponteiro
@@ -27,6 +31,11 @@ void contexto_iniciar(Contexto *contexto, const char *arquivo_csv);
 /* Grava vendas pendentes, estoque (CSV) e movimentos pendentes; em erro apenas
  * marca gravacao_ok = 0 e emite aviso em stderr, preservando a operação em memória. */
 void contexto_salvar(Contexto *contexto);
+
+/* Encerra o atendimento atual: libera o Cliente (cliente_liberar) e deixa
+ * "atendido" em NULL. Chamado após venda aprovada ou compra cancelada.
+ * Aceita caixa já livre (não faz nada). Sem retorno. */
+void contexto_encerrar_atendimento(Contexto *contexto);
 
 /* Reserva espaço para "quantidade" eventos no histórico ANTES de alterar o estado.
  * Retorno: RES_OK, RES_INVALIDO (overflow) ou RES_SEM_MEMORIA. */

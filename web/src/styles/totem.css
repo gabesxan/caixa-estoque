@@ -1080,3 +1080,65 @@
 .painel-demo-rotulo {
   margin-bottom: 12px;
 }
+
+/* ---- Fila de clientes (FilaPainel) ---- */
+.fila-painel {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 8px 16px 0;
+  padding: 8px 16px;
+  border-radius: var(--raio-lg);
+  background: var(--superficie-placa, rgba(255, 255, 255, 0.7));
+  border: 1px solid var(--aro, var(--cor-borda));
+  font-size: 0.95rem;
+}
+.fila-agora {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cor-tinta);
+}
+.fila-senha {
+  font-family: var(--fonte-mono);
+  color: var(--cor-primaria-hover);
+  font-weight: 700;
+}
+.fila-lista {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.fila-lista li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--cor-primaria-clara);
+  white-space: nowrap;
+}
+.fila-lista li.fila-vazia {
+  background: transparent;
+  color: var(--cor-tinta-suave);
+}
+.fila-acoes {
+  display: flex;
+  gap: 8px;
+}
+.fila-acoes input {
+  min-width: 190px;
+  padding: 6px 10px;
+  border-radius: var(--raio-sm);
+  border: 1px solid var(--cor-borda);
+  font: inherit;
+}
+.fila-erro {
+  width: 100%;
+  margin: 0;
+  color: #991b1b;
+  font-weight: 600;
+}

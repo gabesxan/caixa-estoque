@@ -190,6 +190,47 @@ requisitar DELETE /api/carrinho 200 '' 'd["itens"] == []'
 requisitar DELETE /api/pagamento 200 '' 'd["pagamento"] is None'
 requisitar GET /api/movimentacoes 200 '' 'all(x in [m["tipo"] for m in d["movimentacoes"]] for x in ["pagamento_recusado", "pagamento_desistido"])'
 
+# C3 — produto +18 e atendente (simulação, sem login).
+requisitar POST /api/produtos 400 'codigo=QA7&nome=Ruim&preco_centavos=500&quantidade=1&estoque_minimo=0&restrito_idade=2' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos 400 'codigo=QA7&nome=Ruim&preco_centavos=500&quantidade=1&estoque_minimo=0&restrito_idade=true' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos 201 'codigo=QA18&nome=Cerveja+QA&preco_centavos=600&quantidade=10&estoque_minimo=1&restrito_idade=1' 'd["restrito_idade"] is True'
+requisitar POST /api/produtos 201 'codigo=QA19&nome=Vinho+QA&preco_centavos=3000&quantidade=5&estoque_minimo=1&restrito_idade=1' 'd["restrito_idade"] is True'
+requisitar GET /api/produtos/QA1 200 '' 'd["restrito_idade"] is False'
+requisitar PUT /api/produtos/QA19 200 'nome=Vinho+QA&preco_centavos=3000&estoque_minimo=1' 'd["restrito_idade"] is True'
+requisitar POST /api/atendente/chamar 400 'motivo=outro' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/atendente/chamar 400 '' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/atendente/chamar 200 'motivo=ajuda' 'd["atendimento"] == {"motivo": "ajuda", "estado": "chamado"} and d["pendente_atendente"] is False'
+requisitar POST /api/atendente/liberar 200 '' 'd["atendimento"] is None'
+requisitar POST /api/carrinho/itens 200 'codigo=QA1' 'd["itens"][0]["restrito_idade"] is False and d["itens"][0]["liberado"] is False and d["pendente_atendente"] is False'
+requisitar POST /api/carrinho/itens 200 'codigo=QA18&quantidade=2' 'd["itens"][1]["restrito_idade"] is True and d["itens"][1]["liberado"] is False and d["pendente_atendente"] is True'
+requisitar POST /api/carrinho/pagamento 409 'forma=dinheiro&recebido_centavos=5000' 'd["codigo"] == "AGUARDANDO_ATENDENTE"'
+requisitar POST /api/carrinho/pagamento 409 'forma=cartao' 'd["codigo"] == "AGUARDANDO_ATENDENTE"'
+requisitar POST /api/carrinho/pagamento 409 'forma=pix' 'd["codigo"] == "AGUARDANDO_ATENDENTE"'
+requisitar GET /api/pagamento 200 '' 'd["pagamento"] is None'
+requisitar POST /api/atendente/chamar 200 'motivo=idade' 'd["atendimento"]["motivo"] == "idade" and d["pendente_atendente"] is True'
+requisitar POST /api/atendente/liberar 200 '' 'd["atendimento"] is None and d["pendente_atendente"] is False and d["itens"][1]["liberado"] is True'
+requisitar POST /api/carrinho/itens 200 'codigo=QA19' 'd["itens"][2]["liberado"] is False and d["pendente_atendente"] is True'
+requisitar POST /api/carrinho/pagamento 409 'forma=dinheiro&recebido_centavos=9000' 'd["codigo"] == "AGUARDANDO_ATENDENTE"'
+requisitar POST /api/atendente/liberar 200 '' 'all(i["liberado"] for i in d["itens"] if i["restrito_idade"]) and d["pendente_atendente"] is False'
+# Com pagamento pendente, chamar/liberar não mexem no carrinho e seguem permitidos.
+requisitar POST /api/carrinho/pagamento 202 'forma=cartao' 'd["pagamento"]["estado"] == "pendente"'
+requisitar POST /api/atendente/chamar 200 'motivo=ajuda' 'd["atendimento"]["motivo"] == "ajuda"'
+requisitar POST /api/atendente/liberar 200 '' 'd["atendimento"] is None'
+requisitar POST /api/pagamento/simular 201 'resultado=aprovado' 'd["total_centavos"] == 4500'
+requisitar GET /api/carrinho 200 '' 'd["itens"] == [] and d["atendimento"] is None'
+requisitar GET /api/produtos/QA18 200 '' 'd["quantidade"] == 8'
+# A liberação é do ITEM: o próximo cliente com o mesmo produto volta a esperar.
+requisitar POST /api/carrinho/itens 200 'codigo=QA18' 'd["pendente_atendente"] is True'
+requisitar POST /api/atendente/chamar 200 'motivo=idade' 'd["atendimento"]["motivo"] == "idade"'
+requisitar DELETE /api/carrinho 200 '' 'd["itens"] == [] and d["atendimento"] is None and d["pendente_atendente"] is False'
+# Editar para +18 um produto que já está no carrinho bloqueia na hora (ponteiro para o estoque).
+requisitar POST /api/carrinho/itens 200 'codigo=QA1' 'd["pendente_atendente"] is False'
+requisitar PUT /api/produtos/QA1 200 'nome=Novo+Cafe&preco_centavos=300&estoque_minimo=3&restrito_idade=1' 'd["restrito_idade"] is True'
+requisitar GET /api/carrinho 200 '' 'd["pendente_atendente"] is True'
+requisitar PUT /api/produtos/QA1 200 'nome=Novo+Cafe&preco_centavos=300&estoque_minimo=3&restrito_idade=0' 'd["restrito_idade"] is False'
+requisitar DELETE /api/carrinho 200 '' 'd["itens"] == []'
+requisitar GET /api/movimentacoes 200 '' 'all(x in [m["tipo"] for m in d["movimentacoes"]] for x in ["atendente_chamado", "atendente_liberado"])'
+
 # Testa fragmentação TCP, limites, timeout e SIGINT durante um pedido incompleto.
 # Apaga apenas a cópia do disco: o SIGINT deve recuperá-la a partir da memória.
 printf 'codigo;nome;preco_centavos;quantidade;estoque_minimo\n' > "$pasta/produtos.csv"
@@ -201,7 +242,9 @@ if [ "${VERIFICAR_LEAKS:-0}" = 1 ]; then
     grep -F '0 leaks for 0 total leaked bytes' "$pasta/servidor.log"
 fi
 if grep -E 'ERROR: AddressSanitizer|runtime error:' "$pasta/servidor.log"; then exit 1; fi
-grep -F 'QA1;Novo Cafe;300;3;3' "$pasta/produtos.csv" >/dev/null
+grep -Fx 'QA1;Novo Cafe;300;2;3;0;0' "$pasta/produtos.csv" >/dev/null
+grep -Fx 'QA18;Cerveja QA;600;8;1;0;1' "$pasta/produtos.csv" >/dev/null
 python3 tests/test_arranque.py "$binario"
 python3 tests/test_historico_api.py "$binario"
+python3 tests/test_atendente_api.py "$binario"
 echo "API: $verificacoes chamadas curl passaram; transporte e encerramento passaram."

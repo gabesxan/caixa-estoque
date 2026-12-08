@@ -107,8 +107,8 @@ requisitar GET '/api/produtos?baixo=erro' 400 '' 'd["codigo"] == "INVALIDO"'
 requisitar GET /api/produtos/QA1 200 '' 'd["preco_centavos"] == 250'
 requisitar PUT /api/produtos/QA1 200 'nome=Novo+Cafe&preco_centavos=300&estoque_minimo=3' 'd["nome"] == "Novo Cafe" and d["quantidade"] == 10'
 requisitar POST /api/produtos/QA1/entrada 200 'quantidade=5' 'd["quantidade"] == 15'
-requisitar POST /api/produtos/QA1/saida 200 'quantidade=2' 'd["quantidade"] == 13'
-requisitar POST /api/produtos/QA1/saida 409 'quantidade=99' 'd["codigo"] == "SEM_ESTOQUE"'
+requisitar POST /api/produtos/QA1/saida 200 'quantidade=2&motivo=avaria' 'd["quantidade"] == 13'
+requisitar POST /api/produtos/QA1/saida 409 'quantidade=99&motivo=avaria' 'd["codigo"] == "SEM_ESTOQUE"'
 requisitar POST /api/produtos/QA1/entrada 400 'quantidade=-1' 'd["codigo"] == "INVALIDO"'
 requisitar GET /api/carrinho 200 '' 'd["itens"] == [] and d["total_centavos"] == 0'
 requisitar POST /api/carrinho/pagamento 409 'forma=pix' 'd["codigo"] == "CARRINHO_VAZIO"'
@@ -132,7 +132,7 @@ requisitar DELETE /api/carrinho/itens/QA2 200 '' 'd["itens"] == []'
 requisitar POST /api/carrinho/itens 200 'codigo=QA2'
 requisitar DELETE /api/carrinho 200 '' 'd["itens"] == []'
 requisitar POST /api/carrinho/itens 200 'codigo=QA1'
-requisitar POST /api/produtos/QA1/saida 200 'quantidade=9' 'd["quantidade"] == 0'
+requisitar POST /api/produtos/QA1/saida 200 'quantidade=9&motivo=avaria' 'd["quantidade"] == 0'
 requisitar POST /api/carrinho/pagamento 409 'forma=pix' 'd["codigo"] == "SEM_ESTOQUE"'
 requisitar POST /api/produtos/QA1/entrada 200 'quantidade=5'
 requisitar POST /api/carrinho/pagamento 202 'forma=pix' 'd["pagamento"]["estado"] == "pendente" and d["pagamento"]["tentativas"] == 1 and d["pagamento"]["pix_copia_cola"] == "00020126...BIPDEMO"'
@@ -180,7 +180,7 @@ requisitar GET /api/resumo 200 '' 'd["produtos_sem_custo"] >= 2 and d["valor_est
 # Aprovação também reconfere estoque modificado pela gestão enquanto aguardava.
 requisitar POST /api/carrinho/itens 200 'codigo=QA1'
 requisitar POST /api/carrinho/pagamento 202 'forma=pix'
-requisitar POST /api/produtos/QA1/saida 200 'quantidade=3'
+requisitar POST /api/produtos/QA1/saida 200 'quantidade=3&motivo=avaria'
 requisitar POST /api/pagamento/simular 409 'resultado=aprovado' 'd["codigo"] == "SEM_ESTOQUE"'
 requisitar GET /api/pagamento 200 '' 'd["pagamento"]["estado"] == "recusado"'
 requisitar GET /api/vendas 200 '' 'd["total"] == 3'
@@ -231,6 +231,43 @@ requisitar PUT /api/produtos/QA1 200 'nome=Novo+Cafe&preco_centavos=300&estoque_
 requisitar DELETE /api/carrinho 200 '' 'd["itens"] == []'
 requisitar GET /api/movimentacoes 200 '' 'all(x in [m["tipo"] for m in d["movimentacoes"]] for x in ["atendente_chamado", "atendente_liberado"])'
 
+# E2 — saída exige motivo; observação opcional (até 100 bytes, sem ';' nem quebra).
+requisitar POST /api/produtos/QA3/saida 400 'quantidade=1' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos/QA3/saida 400 'quantidade=1&motivo=erro_contagem' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos/QA3/saida 400 'quantidade=1&motivo=quebrou' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos/QA3/saida 400 'quantidade=1&motivo=avaria&observacao=a%3Bb' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos/QA3/saida 400 'quantidade=1&motivo=avaria&observacao=a%0Ab' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos/QA3/saida 400 "quantidade=1&motivo=avaria&observacao=$(printf 'x%.0s' $(seq 1 101))" 'd["codigo"] == "INVALIDO"'
+requisitar GET /api/produtos/QA3 200 '' 'd["quantidade"] == 25'
+requisitar POST /api/produtos/QA3/saida 200 "quantidade=1&motivo=vencimento&observacao=$(printf 'x%.0s' $(seq 1 100))" 'd["quantidade"] == 24'
+requisitar POST /api/produtos/QA3/saida 200 'quantidade=1&motivo=avaria&observacao=caixa+amassada' 'd["quantidade"] == 23'
+requisitar GET /api/movimentacoes 200 '' 'd["movimentacoes"][0] == {**d["movimentacoes"][0], "tipo": "saida", "motivo": "avaria", "observacao": "caixa amassada", "saldo_anterior": None, "saldo_novo": None} and len(d["movimentacoes"][1]["observacao"]) == 100'
+requisitar POST /api/produtos/QA3/entrada 200 'quantidade=2' 'd["quantidade"] == 25'
+requisitar GET /api/movimentacoes 200 '' 'd["movimentacoes"][0]["motivo"] is None and d["movimentacoes"][0]["observacao"] is None'
+
+# E1 — inventário: valida tudo antes de aplicar; diferença com sinal.
+requisitar POST /api/inventario 400 'contagens=QA3:20' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/inventario 400 'contagens=QA3:20&motivo=vencimento' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/inventario 400 'motivo=erro_contagem' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/inventario 404 'contagens=QA3:1,QAausente:1&motivo=erro_contagem' 'd["codigo"] == "NAO_ENCONTRADO"'
+requisitar POST /api/inventario 400 'contagens=QA3:1,QA4:abc&motivo=erro_contagem' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/inventario 400 'contagens=QA3:1,QA3:2&motivo=erro_contagem' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/inventario 400 'contagens=QA3:-1&motivo=erro_contagem' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/inventario 400 'contagens=QA3:100001&motivo=erro_contagem' 'd["codigo"] == "INVALIDO"'
+requisitar GET /api/produtos/QA3 200 '' 'd["quantidade"] == 25'
+requisitar POST /api/inventario 200 'contagens=QA3:20,QA4:4,QA19:9&motivo=erro_contagem' 'd["inventario"]["conferidos"] == 3 and d["inventario"]["ajustados"] == 2 and d["inventario"]["motivo"] == "erro_contagem" and d["inventario"]["observacao"] is None and [(i["codigo"], i["saldo_anterior"], i["contagem"], i["diferenca"]) for i in d["inventario"]["itens"]] == [("QA3", 25, 20, -5), ("QA4", 4, 4, 0), ("QA19", 4, 9, 5)]'
+requisitar GET /api/produtos/QA3 200 '' 'd["quantidade"] == 20'
+requisitar GET /api/produtos/QA19 200 '' 'd["quantidade"] == 9'
+requisitar GET /api/movimentacoes 200 '' '[(m["tipo"], m["codigo"], m["quantidade"], m["motivo"], m["saldo_anterior"], m["saldo_novo"]) for m in d["movimentacoes"][:2]] == [("inventario", "QA19", 5, "erro_contagem", 4, 9), ("inventario", "QA3", -5, "erro_contagem", 25, 20)]'
+requisitar POST /api/inventario 200 'contagens=QA3:20&motivo=perda_nao_registrada&observacao=conferido+duas+vezes' 'd["inventario"]["ajustados"] == 0 and d["inventario"]["observacao"] == "conferido duas vezes"'
+# Com pagamento pendente (C4), o inventário é recusado e nada muda.
+requisitar POST /api/carrinho/itens 200 'codigo=QA3'
+requisitar POST /api/carrinho/pagamento 202 'forma=pix'
+requisitar POST /api/inventario 409 'contagens=QA3:0&motivo=avaria' 'd["codigo"] == "PAGAMENTO_PENDENTE"'
+requisitar GET /api/produtos/QA3 200 '' 'd["quantidade"] == 20'
+requisitar DELETE /api/pagamento 200 '' 'd["pagamento"] is None'
+requisitar DELETE /api/carrinho 200 '' 'd["itens"] == []'
+
 # Testa fragmentação TCP, limites, timeout e SIGINT durante um pedido incompleto.
 # Apaga apenas a cópia do disco: o SIGINT deve recuperá-la a partir da memória.
 printf 'codigo;nome;preco_centavos;quantidade;estoque_minimo\n' > "$pasta/produtos.csv"
@@ -247,4 +284,5 @@ grep -Fx 'QA18;Cerveja QA;600;8;1;0;1' "$pasta/produtos.csv" >/dev/null
 python3 tests/test_arranque.py "$binario"
 python3 tests/test_historico_api.py "$binario"
 python3 tests/test_atendente_api.py "$binario"
+python3 tests/test_inventario_api.py "$binario"
 echo "API: $verificacoes chamadas curl passaram; transporte e encerramento passaram."

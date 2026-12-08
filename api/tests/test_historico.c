@@ -42,7 +42,9 @@ int main(void)
     CONFERE(historico_reservar(&historico, 65) == RES_OK);
     for (int i = 0; i < 65; ++i) {
         TipoMovimento tipo = i == 64 ? MOV_PAGAMENTO_DESISTIDO : i == 63 ? MOV_PAGAMENTO_RECUSADO : MOV_ENTRADA;
-        Movimento movimento = {tipo, "A1", "Cafe", i, 12345 + i};
+        Movimento movimento = movimento_criar(tipo, NULL, i, 12345 + i);
+        strcpy(movimento.codigo, "A1");
+        strcpy(movimento.nome, "Cafe");
         historico_registrar(&historico, &movimento);
     }
     CONFERE(historico_salvar_movimentos(&historico) == RES_OK && historico.quantidade == 0);

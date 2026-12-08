@@ -30,7 +30,10 @@ void atendente_chamar(Contexto *contexto, const Requisicao *requisicao, Resposta
     Resultado reserva = contexto_reservar_eventos(contexto, 1);
     if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
     carrinho_chamar_atendente(&contexto->carrinho, motivo); /* motivo já validado */
-    contexto_registrar(contexto, MOV_ATENDENTE_CHAMADO, NULL, 0);
+    /* O motivo do chamado vai para o histórico no campo "motivo" (ajuda/idade). */
+    Movimento evento = movimento_criar(MOV_ATENDENTE_CHAMADO, NULL, 0, time(NULL));
+    evento.motivo = motivo == CHAMADO_IDADE ? MOTIVO_IDADE : MOTIVO_AJUDA;
+    contexto_registrar_movimento(contexto, &evento);
     contexto_salvar(contexto); /* Só o log de eventos muda; o estoque é regravado igual. */
     view_carrinho(&resposta->corpo, &contexto->carrinho);
 }

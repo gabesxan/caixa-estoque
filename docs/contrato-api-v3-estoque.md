@@ -57,3 +57,12 @@ Resposta **200**:
 ```
 
 Estrutura de dados sugerida (didática): um **vetor** de `struct { Produto *produto; int contagem; int saldo_anterior; }` alocado com `malloc` para os itens pedidos — primeiro preenchido e validado inteiro (passo 1), depois percorrido para aplicar (passo 4). Mostra o padrão "validar tudo, depois aplicar".
+
+## Aplicado na API (E12, Back-end)
+
+- Log de movimentos em disco: `M;id;tipo;data;quantidade;codigo;nome;motivo;observacao;saldo_anterior;saldo_novo` (motivo em texto, vazio = nenhum). Linhas antigas de 7 campos continuam válidas, com motivo e observação nulos. Só `inventario` aceita quantidade negativa.
+- `observacao` vazia (`observacao=`) é tratada como não informada (`null`). O limite de 100 é em **bytes** (acento em UTF-8 conta 2).
+- Ordem das checagens no inventário: pagamento pendente (409) → campos (400) → lista item a item (o primeiro erro decide entre 400 e 404). Em qualquer erro nada muda.
+- Os itens da resposta vêm na ordem enviada; o repetido é detectado comparando o endereço do nó do estoque.
+- `atendente_chamado` usa o mesmo campo `motivo` (`ajuda` | `idade`).
+- Pendente no web: `darSaida` (`services/api.ts`) ainda não envia `motivo`; contra a API real a saída devolve 400 até o Front-end ligar o campo.

@@ -144,8 +144,10 @@ export interface Movimento {
   nome: string
   quantidade: number
   data: number
+  /** E1/E2: null quando o tipo não tem motivo ou não houve observação. */
   motivo?: string | null
   observacao?: string | null
+  /** Só no tipo "inventario"; null nos demais. */
   saldo_anterior?: number | null
   saldo_novo?: number | null
 }

@@ -10,11 +10,13 @@
 #include <string.h>
 #include "historico.h"
 
-/* Recebe texto decimal e limites; devolve 1 e preenche saída somente se válido. */
+/* Recebe texto decimal e limites; devolve 1 e preenche saída somente se válido.
+ * Um '-' inicial só é aceito quando o mínimo é negativo (diferença do inventário). */
 static int numero(const char *texto, long long minimo, long long maximo, long long *saida)
 {
-    if (*texto == '\0') return 0;
-    for (const char *p = texto; *p; ++p) if (*p < '0' || *p > '9') return 0;
+    const char *digitos = texto[0] == '-' && minimo < 0 ? texto + 1 : texto;
+    if (*digitos == '\0') return 0;
+    for (const char *p = digitos; *p; ++p) if (*p < '0' || *p > '9') return 0;
     char *fim;
     errno = 0;
     long long valor = strtoll(texto, &fim, 10);
@@ -158,7 +160,25 @@ static Resultado carregar_vendas(Historico *historico, PilhaVendas *pilha)
     return resultado;
 }
 
-/* Lê eventos únicos e repõe só os últimos 50 na fila; retorna erro de I/O ou OK. */
+/* Completa o movimento com os campos da E1/E2 (c[7] a c[10] da linha nova):
+ * motivo em texto ("" = nenhum), observação, saldo anterior e novo.
+ * Devolve 1 se todos são válidos; 0 para recusar a linha. */
+static int ler_detalhes(char **c, Movimento *movimento)
+{
+    long long anterior, novo;
+    if (c[7][0] != '\0' && motivo_de_texto(c[7], &movimento->motivo) != RES_OK) return 0;
+    if (observacao_validar(c[8]) != RES_OK) return 0;
+    if (!numero(c[9], 0, QUANTIDADE_MAXIMA, &anterior) || !numero(c[10], 0, QUANTIDADE_MAXIMA, &novo)) return 0;
+    strcpy(movimento->observacao, c[8]); /* cabe: observacao_validar conferiu o tamanho */
+    movimento->saldo_anterior = (int)anterior;
+    movimento->saldo_novo = (int)novo;
+    return 1;
+}
+
+/* Lê eventos únicos e repõe só os últimos 50 na fila; retorna erro de I/O ou OK.
+ * Formatos aceitos (o antigo continua válido; ausentes ficam nulos):
+ *   C2:    M;id;tipo;data;quantidade;codigo;nome
+ *   E1/E2: M;id;tipo;data;quantidade;codigo;nome;motivo;observacao;saldo_anterior;saldo_novo */
 static Resultado carregar_movimentos(Historico *historico, FilaMovimentos *fila)
 {
     FILE *arquivo = fopen(historico->arquivo_movimentos, "r");
@@ -166,20 +186,28 @@ static Resultado carregar_movimentos(Historico *historico, FilaMovimentos *fila)
     char linha[512];
     int leitura;
     while ((leitura = ler_linha(arquivo, linha)) != 0) {
-        char *c[7];
-        int n = leitura > 0 ? campos(linha, c, 7) : 0;
-        long long id, tipo, data, quantidade;
+        char *c[11];
+        int n = leitura > 0 ? campos(linha, c, 11) : 0;
+        long long id, tipo = -1, data, quantidade;
         if (n == 1 && !linha[0]) continue;
-        if (n != 7 || strcmp(c[0], "M") != 0 || !numero(c[1], 1, LLONG_MAX - 1, &id) ||
-            !numero(c[2], MOV_CADASTRO, MOV_ULTIMO_TIPO, &tipo) ||
-            !numero(c[3], 0, LLONG_MAX, &data) || (long long)(time_t)data != data ||
-            !numero(c[4], 0, INT_MAX, &quantidade) ||
-            strlen(c[5]) >= TAM_CODIGO || strlen(c[6]) >= TAM_NOME) {
+        /* Só o inventário tem quantidade negativa (diferença com sinal). */
+        int valida = (n == 7 || n == 11) && strcmp(c[0], "M") == 0 &&
+            numero(c[1], 1, LLONG_MAX - 1, &id) &&
+            numero(c[2], MOV_CADASTRO, MOV_ULTIMO_TIPO, &tipo) &&
+            numero(c[3], 0, LLONG_MAX, &data) && (long long)(time_t)data == data &&
+            numero(c[4], tipo == MOV_INVENTARIO ? -QUANTIDADE_MAXIMA : 0,
+                   tipo == MOV_INVENTARIO ? QUANTIDADE_MAXIMA : INT_MAX, &quantidade) &&
+            strlen(c[5]) < TAM_CODIGO && strlen(c[6]) < TAM_NOME;
+        Movimento movimento = movimento_criar(MOV_CADASTRO, NULL, 0, 0);
+        if (valida && n == 11) valida = ler_detalhes(c, &movimento);
+        if (!valida) {
             fprintf(stderr, "aviso: linha inválida no histórico de movimentos\n");
             continue;
         }
         if (id < historico->proximo_evento) continue; /* Não duplica a visão. */
-        Movimento movimento = {(TipoMovimento)tipo, "", "", (int)quantidade, (time_t)data};
+        movimento.tipo = (TipoMovimento)tipo;
+        movimento.quantidade = (int)quantidade;
+        movimento.data = (time_t)data;
         strcpy(movimento.codigo, c[5]);
         strcpy(movimento.nome, c[6]);
         fila_adicionar(fila, &movimento);
@@ -290,8 +318,11 @@ Resultado historico_salvar_movimentos(Historico *historico)
     for (size_t i = 0; i < historico->quantidade; ++i) {
         const Evento *evento = &historico->pendentes[i];
         const Movimento *m = &evento->movimento;
-        if (fprintf(arquivo, "\nM;%lld;%d;%lld;%d;%s;%s\n", evento->id, m->tipo,
-                    (long long)m->data, m->quantidade, m->codigo, m->nome) < 0) ok = 0;
+        const char *motivo = motivo_texto(m->motivo); /* NULL = sem motivo */
+        if (fprintf(arquivo, "\nM;%lld;%d;%lld;%d;%s;%s;%s;%s;%d;%d\n", evento->id, m->tipo,
+                    (long long)m->data, m->quantidade, m->codigo, m->nome,
+                    motivo == NULL ? "" : motivo, m->observacao,
+                    m->saldo_anterior, m->saldo_novo) < 0) ok = 0;
     }
     if (concluir(arquivo, ok)) historico->quantidade = 0;
     else ok = 0;

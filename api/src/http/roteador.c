@@ -15,6 +15,7 @@
 #include "controller/controller_caixa.h"
 #include "controller/controller_pagamento.h"
 #include "controller/controller_atendente.h"
+#include "controller/controller_inventario.h"
 #include "view/view_json.h"
 
 /* Uma linha da tabela de rotas. "padrao" pode conter ":codigo", que é um
@@ -106,7 +107,8 @@ void roteador_atender(Contexto *contexto, const Requisicao *requisicao, Resposta
         {"POST", "/api/pagamento/simular", pagamento_simular},
         {"DELETE", "/api/pagamento", pagamento_cancelar},
         {"POST", "/api/atendente/chamar", atendente_chamar},
-        {"POST", "/api/atendente/liberar", atendente_liberar}
+        {"POST", "/api/atendente/liberar", atendente_liberar},
+        {"POST", "/api/inventario", inventario_registrar}
     };
     /* O navegador faz uma requisição OPTIONS antes do pedido real (CORS).
      * Respondemos 204 sem corpo; os cabeçalhos CORS são postos pelo servidor. */

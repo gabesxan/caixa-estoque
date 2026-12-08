@@ -16,10 +16,27 @@ void fila_iniciar(FilaMovimentos *fila)
 void fila_registrar(FilaMovimentos *fila, TipoMovimento tipo,
                     const Produto *produto, int quantidade)
 {
-    Movimento movimento = {tipo, "", "", quantidade, time(NULL)};
-    strcpy(movimento.codigo, produto->codigo);
-    strcpy(movimento.nome, produto->nome);
+    Movimento movimento = movimento_criar(tipo, produto, quantidade, time(NULL));
     fila_adicionar(fila, &movimento);
+}
+
+/* Preenche um movimento novo; produto NULL deixa código e nome vazios.
+ * memset zera TODOS os campos (motivo NENHUM, observação "", saldos 0)
+ * antes de copiar o que veio; assim nenhum campo fica com lixo. */
+Movimento movimento_criar(TipoMovimento tipo, const Produto *produto,
+                          int quantidade, time_t data)
+{
+    Movimento movimento;
+    memset(&movimento, 0, sizeof movimento);
+    movimento.tipo = tipo;
+    movimento.quantidade = quantidade;
+    movimento.data = data;
+    movimento.motivo = MOTIVO_NENHUM;
+    if (produto != NULL) {
+        strcpy(movimento.codigo, produto->codigo); /* tamanhos iguais aos do Produto */
+        strcpy(movimento.nome, produto->nome);
+    }
+    return movimento;
 }
 
 /* Enfileira cópia recebida, preservando data; sem retorno, descarta a mais antiga ao encher. */
@@ -60,6 +77,58 @@ const char *tipo_movimento_texto(TipoMovimento tipo)
     case MOV_ITEM_REMOVIDO: return "item_removido";
     case MOV_ATENDENTE_CHAMADO: return "atendente_chamado";
     case MOV_ATENDENTE_LIBERADO: return "atendente_liberado";
+    case MOV_INVENTARIO: return "inventario";
     default: return "desconhecido";
     }
+}
+
+/* Tabela dos textos de motivo, na MESMA ordem do enum MotivoMovimento:
+ * TEXTOS_MOTIVO[MOTIVO_AVARIA] é "avaria". NULL na posição de NENHUM. */
+static const char *const TEXTOS_MOTIVO[] = {
+    NULL, "avaria", "vencimento", "uso_interno", "outro",
+    "erro_contagem", "perda_nao_registrada", "ajuda", "idade"
+};
+#define QTD_MOTIVOS (sizeof TEXTOS_MOTIVO / sizeof TEXTOS_MOTIVO[0])
+
+/* Devolve o texto do motivo recebido; NULL para NENHUM ou valor fora do enum. */
+const char *motivo_texto(MotivoMovimento motivo)
+{
+    if ((size_t)motivo >= QTD_MOTIVOS) return NULL;
+    return TEXTOS_MOTIVO[motivo];
+}
+
+/* Procura o texto na tabela (pulando a posição 0, NENHUM). Retorno: RES_OK
+ * com *motivo preenchido, ou RES_INVALIDO sem alterar *motivo. */
+Resultado motivo_de_texto(const char *texto, MotivoMovimento *motivo)
+{
+    for (size_t i = 1; i < QTD_MOTIVOS; ++i) {
+        if (strcmp(texto, TEXTOS_MOTIVO[i]) == 0) {
+            *motivo = (MotivoMovimento)i;
+            return RES_OK;
+        }
+    }
+    return RES_INVALIDO;
+}
+
+/* Recebe um motivo; devolve 1 se a saída manual aceita esse motivo. */
+int motivo_vale_para_saida(MotivoMovimento motivo)
+{
+    return motivo == MOTIVO_AVARIA || motivo == MOTIVO_VENCIMENTO ||
+           motivo == MOTIVO_USO_INTERNO || motivo == MOTIVO_OUTRO;
+}
+
+/* Recebe um motivo; devolve 1 se o inventário aceita esse motivo. */
+int motivo_vale_para_inventario(MotivoMovimento motivo)
+{
+    return motivo == MOTIVO_ERRO_CONTAGEM || motivo == MOTIVO_PERDA_NAO_REGISTRADA ||
+           motivo == MOTIVO_AVARIA || motivo == MOTIVO_OUTRO;
+}
+
+/* Confere a observação: tamanho em BYTES (um acento em UTF-8 ocupa 2) e
+ * ausência de ';', '\n' e '\r'. Devolve RES_OK ou RES_INVALIDO. */
+Resultado observacao_validar(const char *observacao)
+{
+    if (strlen(observacao) >= TAM_OBSERVACAO) return RES_INVALIDO;
+    if (strpbrk(observacao, ";\n\r") != NULL) return RES_INVALIDO;
+    return RES_OK;
 }

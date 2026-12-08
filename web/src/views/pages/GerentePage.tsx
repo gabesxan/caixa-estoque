@@ -11,6 +11,7 @@ import {
   formatarDataUnix,
   rotuloFormaPagamento,
 } from '../../models/formatadores'
+import { AvisoDeGravacao } from '../components/AvisoDeGravacao'
 import { MaterialIcon, type MaterialIconName } from '../components/MaterialIcon'
 import {
   ConfirmarRemocaoDialog,
@@ -107,6 +108,7 @@ export function GerentePage() {
           <span>Voltar ao caixa</span>
         </Link>
       </header>
+      <AvisoDeGravacao />
 
       <main className="gerente-conteudo">
         <h1 className="sr-only">Área do Gerente — Gestão de Estoque Bip!</h1>

@@ -7,6 +7,7 @@ import { motion, useAnimate } from 'motion/react'
 import { useCaixa } from '../../controllers/useCaixa'
 import { formatarCentavos } from '../../models/formatadores'
 import { CarrinhoRecibo } from '../components/CarrinhoRecibo'
+import { AvisoDeGravacao } from '../components/AvisoDeGravacao'
 import { MaterialIcon } from '../components/MaterialIcon'
 import { PainelPagamento } from '../components/PainelPagamento'
 import { ReciboVenda } from '../components/ReciboVenda'
@@ -75,6 +76,7 @@ export function TotemPage() {
           </Link>
         </nav>
       </header>
+      <AvisoDeGravacao />
       {caixa.carrinho.atendimento && (
         <AtendenteOverlay
           atendimento={caixa.carrinho.atendimento}

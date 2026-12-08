@@ -23,6 +23,7 @@ import {
 } from '../models/contrato'
 
 const BASE_API = '/api'
+export const EVENTO_GRAVACAO = 'bip:gravacao'
 
 /**
  * Monta um corpo application/x-www-form-urlencoded a partir de um dicionário simples.
@@ -66,6 +67,14 @@ async function requisitar<T>(caminho: string, opcoes?: RequestInit): Promise<T> 
     throw new ErroApi(mensagem, codigo, resposta.status)
   }
 
+  // O aviso é transversal: pode acompanhar uma venda, um movimento ou uma leitura.
+  if (corpo && typeof corpo === 'object') {
+    if ('aviso' in corpo && typeof corpo.aviso === 'string') {
+      window.dispatchEvent(new CustomEvent(EVENTO_GRAVACAO, { detail: corpo.aviso }))
+    } else if ('gravacao_ok' in corpo && corpo.gravacao_ok === true) {
+      window.dispatchEvent(new CustomEvent(EVENTO_GRAVACAO, { detail: null }))
+    }
+  }
   return corpo as T
 }
 

@@ -64,3 +64,11 @@ Regras:
 - `liberar` sem chamado aberto também funciona (atendente passou por perto). Não há login: é **simulação**, documentada assim.
 - Cancelar a compra encerra o chamado.
 - Erro novo: `AGUARDANDO_ATENDENTE` (409).
+
+Aplicado na API (C3, Back-end):
+- `restrito_idade` aceita só `0` ou `1` no formulário (`true`, `2` etc. → 400 `INVALIDO`); na edição, omitido mantém o valor atual.
+- `liberado` mora no `ItemCarrinho`; itens livres saem sempre `liberado: false`. Somar unidades a um +18 já liberado mantém a liberação (a pessoa já foi conferida); item +18 **novo** entra bloqueado.
+- Marcar como +18 um produto que já está no carrinho bloqueia o pagamento na hora (o item aponta para o nó do estoque).
+- A regra fica no model (`caixa_finalizar` e `pagamento_solicitar`), então vale para dinheiro, cartão e Pix.
+- Concluir a venda também encerra o chamado (o carrinho é esvaziado).
+- Histórico: `atendente_chamado` (quantidade 0) e `atendente_liberado` (quantidade = unidades +18 liberadas). O motivo do chamado não vai ao log; ele ganha campo `motivo` na E1/E2.

@@ -73,6 +73,7 @@ export function PainelPagamento({
     <main className="tela-pagamento" aria-label="Pagamento da compra">
       <h1 className="sr-only">Pagamento da compra no totem Bip!</h1>
       <section className="card-pagamento">
+        <div className="selo-demo-topo"><MaterialIcon name="info" size={16} />Pagamento de demonstração · sem cobrança real</div>
         <div className="pagamento-topo">
           <button
             type="button"

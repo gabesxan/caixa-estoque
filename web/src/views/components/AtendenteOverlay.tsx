@@ -7,6 +7,7 @@ import { rotuloMotivoAtendimento } from '../../models/formatadores'
 import { MaterialIcon } from './MaterialIcon'
 
 interface AtendenteOverlayProps {
+  erro?: string
   atendimento: Atendimento
   carregando: boolean
   onConfirmarLiberacao: () => void
@@ -14,17 +15,22 @@ interface AtendenteOverlayProps {
 
 export function AtendenteOverlay({
   atendimento,
+  erro,
   carregando,
   onConfirmarLiberacao,
 }: AtendenteOverlayProps) {
   const botaoLiberarRef = useRef<HTMLButtonElement>(null)
 
+  const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
+    const modal = dialog.current
+    modal?.showModal()
     botaoLiberarRef.current?.focus()
-  }, [atendimento.motivo])
+    return () => modal?.close()
+  }, [])
 
   return (
-    <div
+    <dialog ref={dialog} onCancel={e => e.preventDefault()}
       className="atendente-backdrop"
       role="dialog"
       aria-modal="true"
@@ -45,6 +51,7 @@ export function AtendenteOverlay({
           tela.
         </p>
 
+        {erro && <p role="alert" className="banner-erro">{erro}</p>}
         <div className="painel-demo-atendente">
           <span className="painel-demo-rotulo">
             <MaterialIcon name="info" size={16} />
@@ -62,6 +69,6 @@ export function AtendenteOverlay({
           </button>
         </div>
       </section>
-    </div>
+    </dialog>
   )
 }

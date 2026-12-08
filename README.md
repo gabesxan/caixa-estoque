@@ -202,7 +202,7 @@ Cada bloco abaixo mostra o que acontece no sistema, quais funções e arquivos e
 ### 1. Fila de clientes (terminal e tela usando a mesma estrutura em C)
 A mesma **fila FIFO dinâmica** em `api/src/model/fila_clientes.c` serve tanto a demonstração no terminal (`api/src/main_cli.c`) quanto a interface web (`api/src/controller/controller_fila.c` + `web/src/controllers/useFila.ts` + `web/src/views/components/FilaPainel.tsx`), pelas rotas `GET /api/fila` (`fila_obter`), `POST /api/fila` (`fila_entrar`, campo `nome`) e `POST /api/fila/chamar` (`fila_chamar`, devolvendo `409 FILA_VAZIA` ou `409 CAIXA_OCUPADO`).
 
-`FilaClientes` guarda dois ponteiros: `inicio` (saída) e `fim` (entrada). `fila_clientes_entrar` aloca um `Cliente` com `malloc`, liga em `fila->fim->proximo` em `O(1)` e, quando solicitado (`main_cli.c`), devolve o endereço emprestado via **ponteiro para ponteiro de saída** (`const Cliente **entrou`). `fila_clientes_chamar` desliga `fila->inicio` em `O(1)`, zera `proximo` e **transfere a posse do nó** para `contexto->atendido` (na API) ou `demo->atendido` (no terminal). Ao concluir a venda ou cancelar a compra, `contexto_encerrar_atendimento` (`controller/contexto.c`) chama `cliente_liberar` (`free`) e zera o ponteiro.
+`FilaClientes` guarda dois ponteiros: `inicio` (saída) e `fim` (entrada). `fila_clientes_entrar` aloca um `Cliente` com `malloc`, liga em `fila->fim->proximo` em `O(1)` e, quando solicitado (`main_cli.c`), devolve o endereço emprestado via **ponteiro para ponteiro de saída** (`const Cliente **entrou`). `fila_clientes_chamar` desliga `fila->inicio` em `O(1)`, zera `proximo` e **transfere a posse do nó** para `contexto->atendido` (na API) ou `demo->atendido` (no terminal). Ao concluir a venda ou cancelar a compra, `contexto_encerrar_atendimento` (`controller/contexto.c`) chama `cliente_liberar` (`free`) e **já puxa o próximo**: faz o dequeue do primeiro da fila para `contexto->atendido` (ou `NULL` se a fila estiver vazia). A tela, ao ver um cliente chamado, pula a abertura e abre o caixa direto.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
@@ -228,7 +228,7 @@ flowchart TB
 
     subgraph FREE["3. Liberação — contexto.c / fila_clientes.c"]
         direction LR
-        F1("contexto_encerrar_atendimento → cliente_liberar<br/>1. carrinho_esvaziar · 2. free(cliente) · 3. atendido = NULL")
+        F1("contexto_encerrar_atendimento → cliente_liberar<br/>1. carrinho_esvaziar · 2. free(cliente) · 3. atendido = próximo da fila (ou NULL)")
     end
 
     E1 -.->|"&entrou (const Cliente **): emprestado (CLI)"| C1

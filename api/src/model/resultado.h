@@ -17,7 +17,8 @@ typedef enum {
     RES_EM_USO,                 /* produto está no carrinho, não pode remover  */
     RES_CARRINHO_VAZIO,         /* tentou pagar sem itens                      */
     RES_PAGAMENTO_INSUFICIENTE, /* dinheiro recebido menor que o total         */
-    RES_ERRO_ARQUIVO            /* falha ao ler ou gravar o arquivo de dados   */
+    RES_ERRO_ARQUIVO,           /* falha ao ler ou gravar o arquivo de dados   */
+    RES_EAN_INVALIDO            /* código de 8 ou 13 dígitos com DV errado     */
 } Resultado;
 
 /* Devolve uma mensagem em português para mostrar ao usuário. */

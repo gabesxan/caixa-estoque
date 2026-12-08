@@ -4,7 +4,44 @@
 #include <string.h>
 #include "produto.h"
 
-/* Confere campos recebidos; retorna RES_INVALIDO se violarem os limites. */
+/* Calcula o dígito verificador de EAN-8/EAN-13 sobre os "n" primeiros dígitos.
+ *
+ * Passo a passo para o estudante:
+ *   1) Andamos do dígito mais à DIREITA para o da esquerda.
+ *   2) O da direita pesa 3, o próximo pesa 1, depois 3, e assim por diante.
+ *   3) Somamos dígito x peso. Depois, dv = (10 - soma % 10) % 10.
+ * Exemplo: corpo 789490001151 dá soma 73 e dv 7 (conta completa no .h).
+ * Use "n" = tamanho do corpo, sem o dígito verificador. */
+int ean_digito_verificador(const char *digitos, size_t n)
+{
+    int soma = 0;
+    for (size_t i = 0; i < n; ++i) {
+        size_t posicao_direita = n - 1 - i; /* 0 = último dígito do corpo */
+        int peso = (posicao_direita % 2 == 0) ? 3 : 1;
+        soma += (digitos[i] - '0') * peso;
+    }
+    return (10 - soma % 10) % 10;
+}
+
+/* Confere o código de barras (ver produto.h para a regra completa).
+ * Códigos com 8 ou 13 dígitos são EAN e precisam de DV certo. Os demais
+ * (letras, outros tamanhos, 12 ou 14 dígitos) são códigos internos e passam.
+ * Escolha didática: 12 e 14 dígitos não são EAN válidos, então viram
+ * código interno em vez de erro. */
+Resultado codigo_conferir_ean(const char *codigo)
+{
+    if (codigo == NULL) return RES_INVALIDO;
+    size_t n = strlen(codigo);
+    if (n != 8 && n != 13) return RES_OK; /* tamanho não é de EAN: interno */
+    for (size_t i = 0; i < n; ++i) {
+        if (codigo[i] < '0' || codigo[i] > '9') return RES_OK; /* tem letra: interno */
+    }
+    int dv_certo = ean_digito_verificador(codigo, n - 1);
+    return dv_certo == codigo[n - 1] - '0' ? RES_OK : RES_EAN_INVALIDO;
+}
+
+/* Confere campos recebidos. Devolve RES_INVALIDO se violarem os limites ou
+ * RES_EAN_INVALIDO se o código for EAN com dígito verificador errado. */
 Resultado produto_validar(const char *codigo, const char *nome,
                           int preco_centavos, int quantidade, int estoque_minimo)
 {
@@ -24,7 +61,7 @@ Resultado produto_validar(const char *codigo, const char *nome,
             return RES_INVALIDO;
         }
     }
-    return RES_OK;
+    return codigo_conferir_ean(codigo); /* EAN com DV errado vira RES_EAN_INVALIDO */
 }
 
 /* Recebe campos já validados; devolve novo nó ou NULL se malloc falhar. */

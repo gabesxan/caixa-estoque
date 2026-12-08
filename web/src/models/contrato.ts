@@ -123,6 +123,7 @@ export type CodigoErroApi =
   | 'PAGAMENTO_INSUFICIENTE'
   | 'SEM_MEMORIA'
   | 'ERRO_ARQUIVO'
+  | 'EAN_INVALIDO'
   | 'ROTA_INEXISTENTE'
   | 'REDE'
   | 'DESCONHECIDO'

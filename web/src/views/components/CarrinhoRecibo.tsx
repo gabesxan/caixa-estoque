@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Cupom do carrinho com estética de papel térmico.
 // Microinteração 1: flash verde 180 ms no item novo + slide curto + pulso leve no total.
 // Suporta selos +18 (Conferência / Liberado +18) e faixa que troca a ação principal para chamar atendente.
@@ -34,6 +35,7 @@ export function CarrinhoRecibo({
 
   return (
     <section className="cupom-shell" aria-label="Carrinho de compras">
+      <Vidro />
       <div className="cupom-cabecalho">
         <div>
           <h2 className="cupom-titulo">Cupom do caixa</h2>
@@ -75,10 +77,10 @@ export function CarrinhoRecibo({
                 <motion.article
                   key={item.codigo}
                   layout
-                  initial={{ opacity: 0, x: -14 }}
-                  animate={{ opacity: 1, x: 0 }}
+                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, x: 14 }}
-                  transition={{ duration: 0.18 }}
+                  transition={{ type: 'spring', duration: 0.32, bounce: 0.18 }}
                   className="item-cupom"
                 >
                   {acabouDeBipar && ultimoBip && (
@@ -126,6 +128,7 @@ export function CarrinhoRecibo({
                     </button>
 
                     <span
+                      key={item.quantidade}
                       className="qtd-valor mono-num"
                       aria-label={`Quantidade de ${item.nome}`}
                     >
@@ -166,6 +169,7 @@ export function CarrinhoRecibo({
       </div>
 
       <div className="cupom-rodape">
+        <Vidro />
         <div className="total-linha" aria-live="polite" aria-atomic="true">
           <span className="total-rotulo">Total a pagar</span>
           <motion.span

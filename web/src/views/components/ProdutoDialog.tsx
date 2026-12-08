@@ -1,7 +1,8 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Dialog Radix para cadastrar ou editar um produto.
 // Toda validação e conversão de preço (reais -> centavos) vem do Model (src/models/estoque.ts).
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Dialog } from '@radix-ui/themes'
 import type {
   DadosCadastroProduto,
@@ -42,6 +43,8 @@ export function ProdutoDialog({
   const [estoqueMinimo, setEstoqueMinimo] = useState('5')
   const [restritoIdade, setRestritoIdade] = useState(false)
   const [erroLocal, setErroLocal] = useState<string | null>(null)
+  const codigoInputRef = useRef<HTMLInputElement | null>(null)
+  const nomeInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (!aberto) return
@@ -124,12 +127,14 @@ export function ProdutoDialog({
     >
       <Dialog.Content
         maxWidth="520px"
-        style={{
-          border: '2px solid var(--cor-tinta)',
-          borderRadius: 'var(--raio-md)',
-          backgroundColor: 'var(--cor-card)',
+        className="dialog-vidro"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          const alvo = modoEdicao ? nomeInputRef.current : codigoInputRef.current
+          alvo?.focus()
         }}
       >
+        <Vidro />
         <Dialog.Title style={{ margin: 0, fontWeight: 800 }}>
           {modoEdicao ? 'Editar produto' : 'Novo produto'}
         </Dialog.Title>
@@ -150,6 +155,7 @@ export function ProdutoDialog({
           <div className="campo-grupo">
             <label htmlFor="prod-codigo">Código de barras</label>
             <input
+              ref={codigoInputRef}
               id="prod-codigo"
               type="text"
               className="campo-input-gerente mono-num"
@@ -163,6 +169,7 @@ export function ProdutoDialog({
           <div className="campo-grupo">
             <label htmlFor="prod-nome">Nome do produto</label>
             <input
+              ref={nomeInputRef}
               id="prod-nome"
               type="text"
               className="campo-input-gerente"

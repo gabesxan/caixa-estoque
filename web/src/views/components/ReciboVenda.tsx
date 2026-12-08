@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Recibo pós-pagamento com selo de demonstração e toque arcade no troco.
 // Microinteração 3: cédulas/moedas de troco_detalhado entram em cascata (stagger 40 ms).
 
@@ -30,6 +31,7 @@ export function ReciboVenda({ venda, onNovaCompra }: ReciboVendaProps) {
     <main className="tela-recibo" aria-label="Recibo da compra">
       <h1 className="sr-only">Recibo da compra no totem Bip!</h1>
       <section className="recibo-papel">
+        <Vidro />
         <div className="recibo-borda-topo" aria-hidden="true" />
 
         <div className="recibo-corpo">

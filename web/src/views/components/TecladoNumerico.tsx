@@ -1,5 +1,5 @@
 // Camada VIEW (MVC) — Teclado numérico na tela para o totem.
-// Alvos >= 56px e microinteração 2 da direção visual: tecla afunda (scale 0.96).
+// Alvos >= 56px e microinteração 2 da direção visual: tecla afunda (scale 0.94).
 
 import { motion } from 'motion/react'
 import { MaterialIcon } from './MaterialIcon'
@@ -30,8 +30,8 @@ export function TecladoNumerico({
           type="button"
           className="tecla-btn"
           disabled={desabilitado}
-          whileTap={{ scale: 0.96 }}
-          transition={{ duration: 0.08 }}
+          whileTap={{ scale: 0.94 }}
+          transition={{ type: 'spring', duration: 0.26, bounce: 0.22 }}
           onClick={() => onDigito(digito)}
         >
           {digito}
@@ -43,8 +43,8 @@ export function TecladoNumerico({
           type="button"
           className="tecla-btn"
           disabled={desabilitado}
-          whileTap={{ scale: 0.96 }}
-          transition={{ duration: 0.08 }}
+          whileTap={{ scale: 0.94 }}
+          transition={{ type: 'spring', duration: 0.26, bounce: 0.22 }}
           onClick={() => onDigito(',')}
           aria-label="Vírgula decimal"
         >
@@ -55,8 +55,8 @@ export function TecladoNumerico({
           type="button"
           className="tecla-btn acao-texto"
           disabled={desabilitado}
-          whileTap={{ scale: 0.96 }}
-          transition={{ duration: 0.08 }}
+          whileTap={{ scale: 0.94 }}
+          transition={{ type: 'spring', duration: 0.26, bounce: 0.22 }}
           onClick={onLimpar}
         >
           Limpar
@@ -67,8 +67,8 @@ export function TecladoNumerico({
         type="button"
         className="tecla-btn"
         disabled={desabilitado}
-        whileTap={{ scale: 0.96 }}
-        transition={{ duration: 0.08 }}
+        whileTap={{ scale: 0.94 }}
+        transition={{ type: 'spring', duration: 0.26, bounce: 0.22 }}
         onClick={() => onDigito('0')}
       >
         0
@@ -78,8 +78,8 @@ export function TecladoNumerico({
         type="button"
         className="tecla-btn acao-texto"
         disabled={desabilitado}
-        whileTap={{ scale: 0.96 }}
-        transition={{ duration: 0.08 }}
+        whileTap={{ scale: 0.94 }}
+        transition={{ type: 'spring', duration: 0.26, bounce: 0.22 }}
         onClick={onApagar}
         aria-label="Apagar último dígito"
       >

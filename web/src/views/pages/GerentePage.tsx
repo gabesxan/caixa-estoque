@@ -1,3 +1,5 @@
+import { Vidro } from '../components/Vidro'
+import { IndicadorLiquido } from '../components/IndicadorLiquido'
 // Camada VIEW (MVC) — Área do Gerente / Estoque (rota /gerente).
 // Consome o controller useEstoque() e organiza Resumo, Produtos, Movimentações e Últimas vendas.
 
@@ -104,6 +106,8 @@ export function GerentePage() {
   function guardarFocoAtual() {
     if (document.activeElement instanceof HTMLElement) {
       retornoFocoDialogRef.current = document.activeElement
+      // Libera o foco antes de o Radix aplicar aria-hidden ao fundo (evita "Blocked aria-hidden ... retained focus").
+      document.activeElement.blur()
     }
   }
 
@@ -130,6 +134,7 @@ export function GerentePage() {
   return (
     <div className="gerente-shell">
       <header className="totem-topo">
+        <Vidro />
         <div className="marca-bip">
           <span className="marca-bip-logo">
             <span className="marca-bip-carimbo">Bip!</span>
@@ -153,6 +158,7 @@ export function GerentePage() {
             aria-label="Seções do gerente"
             onKeyDown={handleTeclaAba}
           >
+            <Vidro />
             <button
               type="button"
               role="tab"
@@ -160,6 +166,7 @@ export function GerentePage() {
               className={`aba-btn ${aba === 'resumo' ? 'ativa' : ''}`}
               onClick={() => selecionarAba('resumo')}
             >
+              {aba === 'resumo' && <IndicadorLiquido grupo="gerente" />}
               <MaterialIcon name="bar_chart" size={20} />
               <span>Resumo</span>
             </button>
@@ -171,6 +178,7 @@ export function GerentePage() {
               className={`aba-btn ${aba === 'produtos' ? 'ativa' : ''}`}
               onClick={() => selecionarAba('produtos')}
             >
+              {aba === 'produtos' && <IndicadorLiquido grupo="gerente" />}
               <MaterialIcon name="inventory_2" size={20} />
               <span>Produtos</span>
             </button>
@@ -182,6 +190,7 @@ export function GerentePage() {
               className={`aba-btn ${aba === 'inventario' ? 'ativa' : ''}`}
               onClick={() => selecionarAba('inventario')}
             >
+              {aba === 'inventario' && <IndicadorLiquido grupo="gerente" />}
               <MaterialIcon name="assignment" size={20} />
               <span>Inventário</span>
             </button>
@@ -193,6 +202,7 @@ export function GerentePage() {
               className={`aba-btn ${aba === 'movimentacoes' ? 'ativa' : ''}`}
               onClick={() => selecionarAba('movimentacoes')}
             >
+              {aba === 'movimentacoes' && <IndicadorLiquido grupo="gerente" />}
               <MaterialIcon name="history" size={20} />
               <span>Movimentações</span>
             </button>
@@ -204,6 +214,7 @@ export function GerentePage() {
               className={`aba-btn ${aba === 'vendas' ? 'ativa' : ''}`}
               onClick={() => selecionarAba('vendas')}
             >
+              {aba === 'vendas' && <IndicadorLiquido grupo="gerente" />}
               <MaterialIcon name="receipt_long" size={20} />
               <span>Últimas vendas</span>
             </button>

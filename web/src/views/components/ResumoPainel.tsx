@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Painel de Resumo com 5 KPIs e gráfico Recharts de estoque por produto.
 
 import {
@@ -38,6 +39,7 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
       )}
       <section className="kpi-grade" aria-label="Indicadores do mercadinho">
         <article className="kpi-card">
+          <Vidro />
           <span className="kpi-rotulo">Produtos</span>
           <span className="kpi-valor mono-num">{resumo.total_produtos}</span>
         </article>
@@ -45,6 +47,7 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
         <article
           className={`kpi-card ${resumo.produtos_estoque_baixo > 0 ? 'alerta' : ''}`}
         >
+          <Vidro />
           <span
             className="kpi-rotulo"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
@@ -58,6 +61,7 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
         </article>
 
         <article className="kpi-card">
+          <Vidro />
           <span className="kpi-rotulo">Valor em estoque (venda)</span>
           <span className="kpi-valor mono-num">
             {formatarCentavos(resumo.valor_estoque_centavos)}
@@ -73,11 +77,13 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
         </article>
 
         <article className="kpi-card">
+          <Vidro />
           <span className="kpi-rotulo">Vendas</span>
           <span className="kpi-valor mono-num">{resumo.total_vendas}</span>
         </article>
 
         <article className="kpi-card">
+          <Vidro />
           <span className="kpi-rotulo">Faturamento</span>
           <span className="kpi-valor mono-num">
             {formatarCentavos(resumo.faturamento_centavos)}

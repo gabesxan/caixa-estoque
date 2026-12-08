@@ -1,0 +1,345 @@
+:root {
+  --papel: #f4f0e8;
+  --aro: rgba(22, 22, 26, 0.1);
+  --reflexo:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 1px 0 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1px 2px rgba(22, 22, 26, 0.08), 0 8px 24px rgba(22, 22, 26, 0.08);
+  --superficie: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.45),
+    rgba(255, 255, 255, 0.35) 56%,
+    rgba(240, 248, 243, 0.43)
+  );
+  --superficie-placa: rgba(255, 255, 255, 0.9);
+}
+.optica-vidro {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.totem-shell,
+.gerente-shell {
+  isolation: isolate;
+  position: relative;
+  background: var(--papel);
+}
+.totem-shell::before,
+.gerente-shell::before {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cg fill='none'%3E%3Cpath d='M-40 165 C 210 20, 480 230, 790 95 C 1020 -10, 1240 130, 1490 42 L 1490 -40 L -40 -40 Z' fill='%2316A34A' fill-opacity='0.30' stroke='%2316A34A' stroke-opacity='0.62' stroke-width='2'/%3E%3Cpath d='M-50 218 C 240 88, 520 265, 845 128 C 1090 24, 1285 155, 1490 88' stroke='%2316A34A' stroke-opacity='0.52' stroke-width='2'/%3E%3Cpath d='M1490 615 C 1220 515, 1020 715, 735 775 C 480 830, 245 715, -40 845 L -40 940 L 1490 940 Z' fill='%23F97316' fill-opacity='0.24' stroke='%23F97316' stroke-opacity='0.55' stroke-width='2'/%3E%3Cpath d='M1490 568 C 1210 470, 995 668, 705 732 C 455 786, 220 672, -40 792' stroke='%23F97316' stroke-opacity='0.48' stroke-width='2'/%3E%3Cg transform='translate(70 30) rotate(-22)'%3E%3Crect x='0' y='0' width='18' height='340' fill='%2316A34A' fill-opacity='0.34' stroke='%2316A34A' stroke-opacity='0.6' stroke-width='2'/%3E%3Crect x='30' y='16' width='8' height='320' fill='%2316A34A' fill-opacity='0.36' stroke='%2316A34A' stroke-opacity='0.6' stroke-width='2'/%3E%3Crect x='50' y='-10' width='26' height='360' fill='%2316A34A' fill-opacity='0.28' stroke='%2316A34A' stroke-opacity='0.55' stroke-width='2'/%3E%3Crect x='90' y='24' width='12' height='310' fill='%23F97316' fill-opacity='0.26' stroke='%23F97316' stroke-opacity='0.55' stroke-width='2'/%3E%3C/g%3E%3Cg transform='translate(1150 40) rotate(20)'%3E%3Crect x='0' y='0' width='22' height='360' fill='%2316A34A' fill-opacity='0.32' stroke='%2316A34A' stroke-opacity='0.58' stroke-width='2'/%3E%3Crect x='36' y='20' width='10' height='330' fill='%2316A34A' fill-opacity='0.36' stroke='%2316A34A' stroke-opacity='0.58' stroke-width='2'/%3E%3Crect x='60' y='-15' width='16' height='380' fill='%23F97316' fill-opacity='0.26' stroke='%23F97316' stroke-opacity='0.54' stroke-width='2'/%3E%3C/g%3E%3Cg transform='translate(40 530) rotate(18)'%3E%3Crect x='0' y='0' width='24' height='340' fill='%2316A34A' fill-opacity='0.32' stroke='%2316A34A' stroke-opacity='0.58' stroke-width='2'/%3E%3Crect x='36' y='22' width='10' height='310' fill='%23F97316' fill-opacity='0.28' stroke='%23F97316' stroke-opacity='0.56' stroke-width='2'/%3E%3Crect x='58' y='-12' width='18' height='350' fill='%2316A34A' fill-opacity='0.30' stroke='%2316A34A' stroke-opacity='0.56' stroke-width='2'/%3E%3Crect x='90' y='14' width='8' height='320' fill='%23F97316' fill-opacity='0.25' stroke='%23F97316' stroke-opacity='0.54' stroke-width='2'/%3E%3C/g%3E%3Cg transform='translate(1170 500) rotate(-20)'%3E%3Crect x='0' y='0' width='18' height='360' fill='%23F97316' fill-opacity='0.28' stroke='%23F97316' stroke-opacity='0.56' stroke-width='2'/%3E%3Crect x='30' y='18' width='10' height='340' fill='%2316A34A' fill-opacity='0.34' stroke='%2316A34A' stroke-opacity='0.58' stroke-width='2'/%3E%3Crect x='54' y='-10' width='26' height='380' fill='%23F97316' fill-opacity='0.24' stroke='%23F97316' stroke-opacity='0.52' stroke-width='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(rgba(22, 22, 26, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22, 22, 26, 0.06) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    24px 24px,
+    24px 24px;
+  animation: deriva 26s ease-in-out infinite alternate;
+}
+@keyframes deriva {
+  to {
+    transform: translate(1.8%, 1.2%) scale(1.02);
+  }
+}
+.totem-topo,
+.card-inicio,
+.teclado-card,
+.cupom-shell,
+.cupom-rodape,
+.card-pagamento,
+.recibo-papel,
+.atendente-card {
+  position: relative;
+  isolation: isolate;
+  background: var(--superficie);
+  border: 1px solid var(--aro);
+  border-radius: 24px;
+  box-shadow: var(--reflexo);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+.lente-vidro {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+/* Centro calmo de leitura nos cards maiores, preservando a faixa externa refrativa de 18-22px. */
+:is(.card-inicio, .cupom-shell, .card-pagamento, .recibo-papel, .atendente-card)
+  > .lente-vidro {
+  inset: 20px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.56);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.totem-topo {
+  margin: 8px 16px 0;
+  padding: 5px 18px;
+  border-radius: 999px;
+}
+.card-inicio {
+  padding: clamp(36px, 5vw, 68px);
+  max-width: 680px;
+}
+.card-leitor,
+.painel-professor,
+.painel-demo-atendente {
+  background: var(--superficie-placa);
+  border: 1px solid var(--aro);
+  border-radius: 20px;
+  box-shadow: var(--reflexo);
+}
+.tecla-btn {
+  background: var(--superficie);
+  border: 1px solid rgba(22, 22, 26, 0.14);
+  border-radius: 18px;
+  box-shadow: var(--reflexo);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+}
+.btn-primario-grande,
+.btn-bipar,
+.marca-bip-carimbo {
+  background-color: #15803d;
+}
+.btn-primario-grande {
+  border: 1px solid #146d36;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    0 4px 12px rgba(21, 128, 61, 0.22);
+  border-radius: 20px;
+  transition: scale 260ms cubic-bezier(0.2, 1.55, 0.45, 1);
+}
+.btn-primario-grande:active:not(:disabled) {
+  scale: 0.94;
+}
+.btn-qtd {
+  border-radius: 999px;
+  transition: scale 200ms cubic-bezier(0.2, 1.5, 0.45, 1);
+}
+.btn-qtd:active:not(:disabled) {
+  scale: 0.9;
+}
+.qtd-valor {
+  animation: contar 160ms ease-out;
+}
+@keyframes contar {
+  from {
+    transform: translateY(5px);
+  }
+}
+.cupom-rodape {
+  border-radius: 20px 20px 0 0;
+}
+.total-valor,
+.item-cupom-subtotal,
+.estado-total strong {
+  background: #fbfaf6;
+  border-radius: 8px;
+  color: #16161a;
+}
+.item-cupom-flash {
+  background: linear-gradient(115deg, #dcfce7, white, #bbf7d0);
+}
+.recibo-papel {
+  animation: aprovar 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes aprovar {
+  0% {
+    transform: scale(0.96);
+  }
+  30% {
+    transform: scale(0.94);
+  }
+}
+.estado-mensagem.recusado {
+  animation: recusar 240ms ease-out;
+  background: #fee2e2;
+}
+@keyframes recusar {
+  25%,
+  75% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+.bloco-troco-arcade {
+  background: #16161ae8;
+}
+/* Aplicar a lente no próprio painel permite amostrar o fundo estruturado antes da pintura dos filhos. */
+@supports (backdrop-filter: url(#lente-bip)) {
+  html:not([data-sem-lente='true'])
+    :is(
+      .card-inicio,
+      .cupom-shell,
+      .card-pagamento,
+      .recibo-papel,
+      .atendente-card,
+      .teclado-card,
+      .cupom-rodape,
+      .totem-topo,
+      .tecla-btn,
+      .kpi-card,
+      .abas-lista,
+      .formas-grade
+    ) {
+    backdrop-filter: url(#lente-bip) blur(0.8px) saturate(1.22);
+  }
+}
+.gerente-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.gerente-conteudo {
+  min-height: 0;
+  overflow: auto;
+}
+.kpi-card,
+.abas-lista,
+.rt-DialogContent.dialog-vidro {
+  position: relative;
+  isolation: isolate;
+  background: var(--superficie);
+  border: 1px solid var(--aro);
+  border-radius: 22px;
+  box-shadow: var(--reflexo);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+.kpi-card > .lente-vidro {
+  inset: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.56);
+}
+.kpi-card.alerta {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 247, 236, 0.72),
+    rgba(255, 241, 217, 0.52)
+  );
+}
+.rt-DialogContent.dialog-vidro {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.92),
+    rgba(248, 251, 245, 0.86)
+  );
+  backdrop-filter: blur(14px);
+}
+.card-painel {
+  background: var(--superficie-placa);
+  border: 1px solid rgba(22, 22, 26, 0.1);
+  border-radius: 22px;
+  box-shadow: var(--reflexo);
+  min-height: 0;
+}
+.card-painel .tabela-wrap {
+  min-height: 0;
+  overflow: auto;
+}
+.tabela-estoque thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #faf8f4;
+}
+.card-painel:has(.tabela-inventario) form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.aba-btn,
+.forma-btn {
+  position: relative;
+  isolation: isolate;
+  border-radius: 999px;
+}
+.aba-btn.ativa,
+.forma-btn.selecionada {
+  background: transparent;
+  color: #123d26;
+  border-color: transparent;
+  box-shadow: none;
+}
+.aba-btn,
+.forma-btn {
+  color: #16161a;
+}
+.trilho-liquido {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter: url(#fusao-bip);
+}
+.rastro-liquido,
+.pilula-liquida {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #b3e6c5;
+}
+.rastro-liquido {
+  inset: 15% 10%;
+}
+.formas-grade {
+  border-radius: 28px;
+  border: 1px solid var(--aro);
+  box-shadow: var(--reflexo);
+  background: var(--superficie);
+  padding: 4px;
+}
+.forma-btn {
+  border: 1px solid transparent;
+  background: transparent;
+}
+.gerente-shell .btn-novo-produto {
+  background: #15803d;
+  color: white;
+  border: 1px solid #146d36;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
+    0 4px 12px rgba(21, 128, 61, 0.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .totem-shell::before,
+  .gerente-shell::before,
+  .recibo-papel,
+  .estado-mensagem.recusado,
+  .qtd-valor {
+    animation: none;
+  }
+  .btn-qtd:active,
+  .btn-primario-grande:active {
+    scale: 1;
+  }
+  .tecla-btn:active {
+    transform: none !important;
+  }
+  :is(
+    .card-inicio,
+    .cupom-shell,
+    .card-pagamento,
+    .recibo-papel,
+    .atendente-card,
+    .teclado-card,
+    .cupom-rodape,
+    .totem-topo,
+    .tecla-btn,
+    .kpi-card,
+    .abas-lista,
+    .formas-grade
+  ) {
+    backdrop-filter: blur(8px) !important;
+  }
+}

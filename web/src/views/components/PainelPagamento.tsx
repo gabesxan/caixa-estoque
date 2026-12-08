@@ -1,3 +1,5 @@
+import { IndicadorLiquido } from './IndicadorLiquido'
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Tela de pagamento (Dinheiro, Cartão, Pix).
 // No dinheiro, calcula o troco ao vivo e oferece atalhos de notas + teclado numérico.
 
@@ -73,6 +75,7 @@ export function PainelPagamento({
     <main className="tela-pagamento" aria-label="Pagamento da compra">
       <h1 className="sr-only">Pagamento da compra no totem Bip!</h1>
       <section className="card-pagamento">
+        <Vidro />
         <div className="selo-demo-topo">
           <MaterialIcon name="info" size={16} />
           Pagamento de demonstração · sem cobrança real
@@ -110,6 +113,7 @@ export function PainelPagamento({
               className={`forma-btn ${forma === 'dinheiro' ? 'selecionada' : ''}`}
               onClick={() => setForma('dinheiro')}
             >
+              {forma === 'dinheiro' && <IndicadorLiquido grupo="pagamento" />}
               <MaterialIcon name="payments" size={26} />
               <span>Dinheiro</span>
             </button>
@@ -121,6 +125,7 @@ export function PainelPagamento({
               className={`forma-btn ${forma === 'cartao' ? 'selecionada' : ''}`}
               onClick={() => setForma('cartao')}
             >
+              {forma === 'cartao' && <IndicadorLiquido grupo="pagamento" />}
               <MaterialIcon name="credit_card" size={26} />
               <span>Cartão</span>
             </button>
@@ -132,6 +137,7 @@ export function PainelPagamento({
               className={`forma-btn ${forma === 'pix' ? 'selecionada' : ''}`}
               onClick={() => setForma('pix')}
             >
+              {forma === 'pix' && <IndicadorLiquido grupo="pagamento" />}
               <MaterialIcon name="qr_code_scanner" size={26} />
               <span>Pix</span>
             </button>

@@ -61,19 +61,35 @@ export function TotemPage() {
         </div>
 
         <nav className="acoes-demo" aria-label="Ações do totem">
-          <button className="btn-secundario" disabled={caixa.carregando} onClick={() => void caixa.chamarAtendente('ajuda')}>
-            <MaterialIcon name="notifications_active" size={20} />Chamar atendente
+          <button
+            className="btn-secundario"
+            disabled={caixa.carregando}
+            onClick={() => void caixa.chamarAtendente('ajuda')}
+          >
+            <MaterialIcon name="notifications_active" size={20} />
+            Chamar atendente
           </button>
-        <Link to="/gerente" className="link-gerente" aria-label="Área do gerente">
-          <MaterialIcon name="inventory_2" size={18} />
-          <span>Gerente</span>
-        </Link>
+          <Link to="/gerente" className="link-gerente" aria-label="Área do gerente">
+            <MaterialIcon name="inventory_2" size={18} />
+            <span>Gerente</span>
+          </Link>
         </nav>
       </header>
-      {caixa.carrinho.atendimento && <AtendenteOverlay atendimento={caixa.carrinho.atendimento}
-        carregando={caixa.carregando} erro={caixa.erro?.mensagem} onConfirmarLiberacao={() => void caixa.liberarAtendente()} />}
-      {(caixa.etapa === 'inicio' || caixa.etapa === 'recibo') && caixa.erro && !caixa.carrinho.atendimento &&
-        <div role="alert" className="banner-erro">{caixa.erro.mensagem}</div>}
+      {caixa.carrinho.atendimento && (
+        <AtendenteOverlay
+          atendimento={caixa.carrinho.atendimento}
+          carregando={caixa.carregando}
+          erro={caixa.erro?.mensagem}
+          onConfirmarLiberacao={() => void caixa.liberarAtendente()}
+        />
+      )}
+      {(caixa.etapa === 'inicio' || caixa.etapa === 'recibo') &&
+        caixa.erro &&
+        !caixa.carrinho.atendimento && (
+          <div role="alert" className="banner-erro">
+            {caixa.erro.mensagem}
+          </div>
+        )}
 
       {caixa.etapa === 'inicio' && (
         <main className="tela-inicio">
@@ -89,8 +105,8 @@ export function TotemPage() {
             </span>
             <h1 className="titulo-inicio">Bora passar as compras?</h1>
             <p className="subtitulo-inicio">
-              Bipe seus produtos no leitor, ajuste quantidades no cupom e pague em dinheiro,
-              cartão ou Pix.
+              Bipe seus produtos no leitor, ajuste quantidades no cupom e pague em
+              dinheiro, cartão ou Pix.
             </p>
             <button
               ref={botaoInicioRef}
@@ -217,16 +233,26 @@ export function TotemPage() {
         </main>
       )}
 
-      {caixa.etapa === 'pagamento' && caixa.pagamentoAtivo && <EstadoPagamento pagamento={caixa.pagamentoAtivo}
-        ocupado={caixa.carregando} erro={caixa.erro?.mensagem} simular={caixa.simularPagamento}
-        repetir={caixa.tentarPagamentoNovamente} trocar={caixa.trocarFormaPagamento} desistir={caixa.voltarParaCarrinho} />}
+      {caixa.etapa === 'pagamento' && caixa.pagamentoAtivo && (
+        <EstadoPagamento
+          pagamento={caixa.pagamentoAtivo}
+          ocupado={caixa.carregando}
+          erro={caixa.erro?.mensagem}
+          simular={caixa.simularPagamento}
+          repetir={caixa.tentarPagamentoNovamente}
+          trocar={caixa.trocarFormaPagamento}
+          desistir={caixa.voltarParaCarrinho}
+        />
+      )}
       {caixa.etapa === 'pagamento' && !caixa.pagamentoAtivo && (
         <PainelPagamento
           totalCentavos={caixa.carrinho.total_centavos}
           carregando={caixa.carregando}
           erro={caixa.erro}
           onVoltar={caixa.voltarParaCarrinho}
-          onConfirmar={(forma, recebido) => void caixa.confirmarPagamento(forma, recebido)}
+          onConfirmar={(forma, recebido) =>
+            void caixa.confirmarPagamento(forma, recebido)
+          }
         />
       )}
 

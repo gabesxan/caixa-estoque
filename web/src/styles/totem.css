@@ -68,7 +68,10 @@
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
 }
 
 .link-gerente:hover {
@@ -147,7 +150,9 @@
   font-weight: 800;
   cursor: pointer;
   box-shadow: 4px 4px 0 var(--cor-tinta);
-  transition: background-color 120ms ease, transform 100ms ease;
+  transition:
+    background-color 120ms ease,
+    transform 100ms ease;
 }
 
 .btn-primario-grande:hover:not(:disabled) {
@@ -964,37 +969,114 @@
 }
 
 /* Pagamento didático e atendimento do totem. */
-.acoes-demo, .selo-demo-topo, .selo-motivo-atendente, .painel-demo-rotulo,
-.selo-idade-pendente, .selo-idade-liberado, .faixa-idade-pendente, .pix-exemplo {
+.acoes-demo,
+.selo-demo-topo,
+.selo-motivo-atendente,
+.painel-demo-rotulo,
+.selo-idade-pendente,
+.selo-idade-liberado,
+.faixa-idade-pendente,
+.pix-exemplo {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.acoes-demo { flex-wrap: wrap; }
-.selo-demo-topo, .selo-motivo-atendente, .selo-idade-pendente, .selo-idade-liberado {
+.acoes-demo {
+  flex-wrap: wrap;
+}
+.selo-demo-topo,
+.selo-motivo-atendente,
+.selo-idade-pendente,
+.selo-idade-liberado {
   width: fit-content;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
-.selo-demo-topo { background: #f3efe6; border: 1px dashed #68645f; }
-.selo-idade-pendente, .selo-motivo-atendente { background: #f97316; color: #16161a; }
-.selo-idade-liberado { background: #dcfce7; color: #14532d; }
-.faixa-idade-pendente { background: #fff3cf; padding: 8px 12px; border-left: 4px solid #c26700; }
-.estado-pagamento { max-width: 660px; }
-.estado-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.estado-total strong { font-size: 1.8rem; }
-.estado-mensagem h1, .titulo-atendente { margin: 4px 0; font-size: clamp(1.5rem, 4vw, 2rem); }
-.estado-mensagem p, .pix-exemplo p { margin: 4px 0; }
-.estado-mensagem.recusado { border-left: 5px solid #dc2626; padding: 12px; background: #fff1f1; }
-.pix-exemplo { background: #f7f7f4; border-radius: 12px; padding: 12px; gap: 18px; }
-.pix-exemplo svg { flex-shrink: 0; }
-.pix-exemplo code { overflow-wrap: anywhere; }
-.painel-professor, .painel-demo-atendente { padding: 14px; background: #f3efe6; border-top: 1px dashed #68645f; }
-.painel-professor h2 { margin: 0 0 10px; font-size: 1rem; }
-.atendente-backdrop { width: min(460px, 92vw); padding: 24px; border: 2px solid #16161a; border-radius: 18px; color: #16161a; }
-.atendente-backdrop::backdrop { background: rgb(22 22 26 / 55%); }
-.atendente-card { display: grid; gap: 12px; }
-.subtitulo-atendente { margin: 0; }
-.painel-demo-rotulo { margin-bottom: 12px; }
+.selo-demo-topo {
+  background: #f3efe6;
+  border: 1px dashed #68645f;
+}
+.selo-idade-pendente,
+.selo-motivo-atendente {
+  background: #f97316;
+  color: #16161a;
+}
+.selo-idade-liberado {
+  background: #dcfce7;
+  color: #14532d;
+}
+.faixa-idade-pendente {
+  background: #fff3cf;
+  padding: 8px 12px;
+  border-left: 4px solid #c26700;
+}
+.estado-pagamento {
+  max-width: 660px;
+}
+.estado-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.estado-total strong {
+  font-size: 1.8rem;
+}
+.estado-mensagem h1,
+.titulo-atendente {
+  margin: 4px 0;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+.estado-mensagem p,
+.pix-exemplo p {
+  margin: 4px 0;
+}
+.estado-mensagem.recusado {
+  border-left: 5px solid #dc2626;
+  padding: 12px;
+  background: #fff1f1;
+}
+.pix-exemplo {
+  background: #f7f7f4;
+  border-radius: 12px;
+  padding: 12px;
+  gap: 18px;
+}
+.pix-exemplo svg {
+  flex-shrink: 0;
+}
+.pix-exemplo code {
+  overflow-wrap: anywhere;
+}
+.painel-professor,
+.painel-demo-atendente {
+  padding: 14px;
+  background: #f3efe6;
+  border-top: 1px dashed #68645f;
+}
+.painel-professor h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+.atendente-backdrop {
+  width: min(460px, 92vw);
+  padding: 24px;
+  border: 2px solid #16161a;
+  border-radius: 18px;
+  color: #16161a;
+}
+.atendente-backdrop::backdrop {
+  background: rgb(22 22 26 / 55%);
+}
+.atendente-card {
+  display: grid;
+  gap: 12px;
+}
+.subtitulo-atendente {
+  margin: 0;
+}
+.painel-demo-rotulo {
+  margin-bottom: 12px;
+}

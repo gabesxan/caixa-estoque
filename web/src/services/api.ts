@@ -249,10 +249,7 @@ export function cancelarPagamentoApi(): Promise<RespostaPagamento> {
 }
 
 export function chamarAtendenteApi(motivo: MotivoAtendimento): Promise<Carrinho> {
-  return requisitar<Carrinho>(
-    '/atendente/chamar',
-    opcoesFormulario('POST', { motivo }),
-  )
+  return requisitar<Carrinho>('/atendente/chamar', opcoesFormulario('POST', { motivo }))
 }
 
 export function liberarAtendenteApi(): Promise<Carrinho> {

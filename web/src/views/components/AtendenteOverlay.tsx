@@ -30,7 +30,9 @@ export function AtendenteOverlay({
   }, [])
 
   return (
-    <dialog ref={dialog} onCancel={e => e.preventDefault()}
+    <dialog
+      ref={dialog}
+      onCancel={(e) => e.preventDefault()}
       className="atendente-backdrop"
       role="dialog"
       aria-modal="true"
@@ -51,7 +53,11 @@ export function AtendenteOverlay({
           tela.
         </p>
 
-        {erro && <p role="alert" className="banner-erro">{erro}</p>}
+        {erro && (
+          <p role="alert" className="banner-erro">
+            {erro}
+          </p>
+        )}
         <div className="painel-demo-atendente">
           <span className="painel-demo-rotulo">
             <MaterialIcon name="info" size={16} />

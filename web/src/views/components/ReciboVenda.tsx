@@ -88,7 +88,9 @@ export function ReciboVenda({ venda, onNovaCompra }: ReciboVendaProps) {
                 </div>
                 <div className="recibo-linha" style={{ fontWeight: 800 }}>
                   <span>Troco</span>
-                  <span className="mono-num">{formatarCentavos(venda.troco_centavos)}</span>
+                  <span className="mono-num">
+                    {formatarCentavos(venda.troco_centavos)}
+                  </span>
                 </div>
               </>
             )}

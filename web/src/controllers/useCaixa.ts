@@ -335,7 +335,10 @@ export function useCaixa() {
       }
 
       if (forma === 'dinheiro') {
-        if (recebidoCentavos === undefined || recebidoCentavos < carrinho.total_centavos) {
+        if (
+          recebidoCentavos === undefined ||
+          recebidoCentavos < carrinho.total_centavos
+        ) {
           contadorErroRef.current += 1
           setErro({
             codigo: 'PAGAMENTO_INSUFICIENTE',

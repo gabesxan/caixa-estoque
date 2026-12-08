@@ -241,7 +241,9 @@ describe('views/TotemPage — fluxo completo do caixa', () => {
     expect(btnNovaCompra).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    const btnInicioNovamente = await screen.findByRole('button', { name: /Começar compras/i })
+    const btnInicioNovamente = await screen.findByRole('button', {
+      name: /Começar compras/i,
+    })
     await waitFor(() => expect(btnInicioNovamente).toHaveFocus())
   })
 })

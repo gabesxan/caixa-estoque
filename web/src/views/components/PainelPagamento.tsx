@@ -73,7 +73,10 @@ export function PainelPagamento({
     <main className="tela-pagamento" aria-label="Pagamento da compra">
       <h1 className="sr-only">Pagamento da compra no totem Bip!</h1>
       <section className="card-pagamento">
-        <div className="selo-demo-topo"><MaterialIcon name="info" size={16} />Pagamento de demonstração · sem cobrança real</div>
+        <div className="selo-demo-topo">
+          <MaterialIcon name="info" size={16} />
+          Pagamento de demonstração · sem cobrança real
+        </div>
         <div className="pagamento-topo">
           <button
             type="button"
@@ -180,7 +183,9 @@ export function PainelPagamento({
                       className="chip-valor"
                       onClick={() => selecionarAtalho(valor)}
                     >
-                      {idx === 0 ? `Exato (${formatarCentavos(valor)})` : formatarCentavos(valor)}
+                      {idx === 0
+                        ? `Exato (${formatarCentavos(valor)})`
+                        : formatarCentavos(valor)}
                     </button>
                   ))}
                 </div>
@@ -193,14 +198,20 @@ export function PainelPagamento({
                 {trocoPrevisto !== null ? (
                   <>
                     <span style={{ fontWeight: 800 }}>Troco previsto</span>
-                    <span className="mono-num" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
+                    <span
+                      className="mono-num"
+                      style={{ fontSize: '1.45rem', fontWeight: 800 }}
+                    >
                       {formatarCentavos(trocoPrevisto)}
                     </span>
                   </>
                 ) : (
                   <>
                     <span style={{ fontWeight: 800 }}>Falta receber</span>
-                    <span className="mono-num" style={{ fontSize: '1.25rem', fontWeight: 800 }}>
+                    <span
+                      className="mono-num"
+                      style={{ fontSize: '1.25rem', fontWeight: 800 }}
+                    >
                       {formatarCentavos(Math.max(0, faltaCentavos))}
                     </span>
                   </>
@@ -240,8 +251,8 @@ export function PainelPagamento({
               </div>
               <div style={{ color: 'var(--cor-tinta-suave)', fontSize: '0.92rem' }}>
                 Valor exato de{' '}
-                <strong className="mono-num">{formatarCentavos(totalCentavos)}</strong>, sem
-                troco.
+                <strong className="mono-num">{formatarCentavos(totalCentavos)}</strong>,
+                sem troco.
               </div>
             </div>
           </div>

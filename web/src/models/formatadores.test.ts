@@ -58,7 +58,9 @@ describe('models/formatadores', () => {
   it('devolve as mensagens oficiais do CMO para erros do caixa', () => {
     expect(mensagemErroCaixa('NAO_ENCONTRADO')).toBe('Ops, código não encontrado')
     expect(mensagemErroCaixa('SEM_ESTOQUE')).toBe('Esgotado na prateleira')
-    expect(mensagemErroCaixa('EAN_INVALIDO')).toBe('Código inválido — confira os números ou o dígito verificador')
+    expect(mensagemErroCaixa('EAN_INVALIDO')).toBe(
+      'Código inválido — confira os números ou o dígito verificador',
+    )
   })
 
   it('sugere valores rápidos em dinheiro sempre maiores ou iguais ao total', () => {

@@ -202,10 +202,7 @@ export function GerentePage() {
         </div>
 
         {aba === 'resumo' && (
-          <ResumoPainel
-            resumo={estoque.resumo}
-            produtos={estoque.todosProdutosGrafico}
-          />
+          <ResumoPainel resumo={estoque.resumo} produtos={estoque.todosProdutosGrafico} />
         )}
 
         {aba === 'produtos' && (
@@ -235,11 +232,7 @@ export function GerentePage() {
                 <span>Só estoque baixo</span>
               </button>
 
-              <button
-                type="button"
-                className="btn-novo-produto"
-                onClick={abrirCadastro}
-              >
+              <button type="button" className="btn-novo-produto" onClick={abrirCadastro}>
                 <MaterialIcon name="add" size={20} />
                 <span>Novo produto</span>
               </button>
@@ -371,7 +364,10 @@ export function GerentePage() {
                               className={`badge-mov ${desc.variante}`}
                               style={{ gap: 5 }}
                             >
-                              <MaterialIcon name={iconeTipoMovimento(mov.tipo)} size={15} />
+                              <MaterialIcon
+                                name={iconeTipoMovimento(mov.tipo)}
+                                size={15}
+                              />
                               <span>{desc.rotulo}</span>
                             </span>
                           </td>

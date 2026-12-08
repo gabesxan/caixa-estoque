@@ -7,11 +7,7 @@ import type {
   DadosEdicaoProduto,
   TipoMovimento,
 } from './contrato'
-import {
-  normalizarCodigo,
-  parseReaisParaCentavos,
-  validarCodigo,
-} from './formatadores'
+import { normalizarCodigo, parseReaisParaCentavos, validarCodigo } from './formatadores'
 
 export interface CamposFormularioProduto {
   codigo: string
@@ -21,9 +17,7 @@ export interface CamposFormularioProduto {
   estoqueMinimo: string
 }
 
-export type ResultadoValidacao<T> =
-  | { ok: true; dados: T }
-  | { ok: false; erro: string }
+export type ResultadoValidacao<T> = { ok: true; dados: T } | { ok: false; erro: string }
 
 function parseInteiroNaoNegativo(texto: string): number | null {
   const limpo = texto.trim()
@@ -109,9 +103,7 @@ export function validarEdicaoProduto(
 /**
  * Valida a quantidade de uma movimentação manual de entrada ou saída (inteiro >= 1).
  */
-export function validarQuantidadeMovimento(
-  texto: string,
-): ResultadoValidacao<number> {
+export function validarQuantidadeMovimento(texto: string): ResultadoValidacao<number> {
   const quantidade = parseInteiroNaoNegativo(texto)
   if (quantidade === null || quantidade <= 0) {
     return { ok: false, erro: 'Informe uma quantidade inteira maior que zero.' }

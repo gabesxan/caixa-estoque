@@ -20,7 +20,8 @@ typedef enum {
     RES_ERRO_ARQUIVO,           /* falha ao ler ou gravar o arquivo de dados   */
     RES_EAN_INVALIDO,           /* código de 8 ou 13 dígitos com DV errado     */
     RES_PAGAMENTO_PENDENTE,     /* carrinho travado aguardando simulação      */
-    RES_SEM_PAGAMENTO_PENDENTE /* transição exige um pagamento pendente     */
+    RES_SEM_PAGAMENTO_PENDENTE, /* transição exige um pagamento pendente    */
+    RES_AGUARDANDO_ATENDENTE   /* item +18 ainda não liberado pelo atendente */
 } Resultado;
 
 /* Devolve uma mensagem em português para mostrar ao usuário. */

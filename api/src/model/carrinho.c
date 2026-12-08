@@ -1,5 +1,6 @@
 /* carrinho.c — lista de itens que emprestam ponteiros do estoque.
- * Libera apenas ItemCarrinho, nunca os produtos apontados pelos itens. */
+ * Libera apenas ItemCarrinho, nunca os produtos apontados pelos itens.
+ * Também guarda o chamado de atendente e a liberação +18 de cada item. */
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +10,7 @@
 void carrinho_iniciar(Carrinho *carrinho)
 {
     carrinho->inicio = NULL; /* Nenhum item foi passado no caixa. */
+    carrinho->chamado = CHAMADO_NENHUM; /* Nenhum atendente foi chamado. */
 }
 
 /* Busca um código no carrinho; devolve o endereço do item ou NULL. */
@@ -64,6 +66,7 @@ Resultado carrinho_adicionar(Carrinho *carrinho, Produto *produto, int quantidad
     }
     novo->produto = produto; /* Empresta o endereço; não copia nem assume posse. */
     novo->quantidade = quantidade;
+    novo->liberado = 0; /* Item novo nunca chega liberado, nem depois de uma liberação. */
     novo->proximo = NULL;
     ItemCarrinho **fim = &carrinho->inicio;
     while (*fim != NULL) {
@@ -153,7 +156,8 @@ int carrinho_total_unidades(const Carrinho *carrinho)
     return total;
 }
 
-/* Libera todos os itens do carrinho recebido, preservando produtos; sem retorno. */
+/* Libera todos os itens do carrinho recebido, preservando produtos, e
+ * encerra o chamado (carrinho_iniciar zera os dois); sem retorno. */
 void carrinho_esvaziar(Carrinho *carrinho)
 {
     ItemCarrinho *item = carrinho->inicio;
@@ -163,4 +167,62 @@ void carrinho_esvaziar(Carrinho *carrinho)
         item = proximo;
     }
     carrinho_iniciar(carrinho);
+}
+
+/* Percorre o carrinho recebido; devolve 1 se algum item +18 não foi liberado.
+ * item->produto->restrito_idade segue o ponteiro até o nó do estoque: se o
+ * produto virar +18 enquanto está no carrinho, a regra já enxerga. */
+int carrinho_pendente_atendente(const Carrinho *carrinho)
+{
+    for (const ItemCarrinho *item = carrinho->inicio; item != NULL; item = item->proximo) {
+        if (item->produto->restrito_idade && !item->liberado) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Abre o chamado com o motivo recebido (ajuda ou idade). Repetir só troca o
+ * motivo. Retorno: RES_OK, ou RES_INVALIDO para CHAMADO_NENHUM/valor fora do enum. */
+Resultado carrinho_chamar_atendente(Carrinho *carrinho, ChamadoAtendente motivo)
+{
+    if (motivo != CHAMADO_AJUDA && motivo != CHAMADO_IDADE) {
+        return RES_INVALIDO;
+    }
+    carrinho->chamado = motivo;
+    return RES_OK;
+}
+
+/* Marca como liberados os itens +18 ainda bloqueados e encerra o chamado.
+ * Itens livres não mudam. Retorno: unidades +18 liberadas nesta chamada. */
+int carrinho_liberar_atendente(Carrinho *carrinho)
+{
+    int unidades = 0;
+    for (ItemCarrinho *item = carrinho->inicio; item != NULL; item = item->proximo) {
+        if (item->produto->restrito_idade && !item->liberado) {
+            item->liberado = 1; /* Altera o ITEM; o produto do estoque fica igual. */
+            unidades += item->quantidade;
+        }
+    }
+    carrinho->chamado = CHAMADO_NENHUM; /* Atendente veio: chamado encerrado. */
+    return unidades;
+}
+
+/* Converte o texto do formulário no motivo; *motivo só muda em sucesso.
+ * Retorno: RES_OK ou RES_INVALIDO. */
+Resultado chamado_de_texto(const char *texto, ChamadoAtendente *motivo)
+{
+    if (strcmp(texto, "ajuda") == 0) { *motivo = CHAMADO_AJUDA; return RES_OK; }
+    if (strcmp(texto, "idade") == 0) { *motivo = CHAMADO_IDADE; return RES_OK; }
+    return RES_INVALIDO;
+}
+
+/* Converte o motivo em texto do contrato; NULL quando não há chamado. */
+const char *chamado_texto(ChamadoAtendente motivo)
+{
+    switch (motivo) {
+    case CHAMADO_AJUDA: return "ajuda";
+    case CHAMADO_IDADE: return "idade";
+    case CHAMADO_NENHUM: default: return NULL;
+    }
 }

@@ -15,6 +15,7 @@
 
 /* Passos:
  *  1. carrinho vazio?                      -> RES_CARRINHO_VAZIO
+ *     item +18 não liberado?               -> RES_AGUARDANDO_ATENDENTE
  *  2. algum item maior que o estoque atual? -> RES_SEM_ESTOQUE
  *  3. dinheiro e recebido < total?          -> RES_PAGAMENTO_INSUFICIENTE
  *     (cartão e pix: recebido = total, troco 0)

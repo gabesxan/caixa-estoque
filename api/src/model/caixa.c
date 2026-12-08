@@ -21,6 +21,10 @@ Resultado caixa_finalizar(Carrinho *carrinho, PilhaVendas *vendas,
     if (carrinho_vazio(carrinho)) {
         return RES_CARRINHO_VAZIO;
     }
+    /* A regra do +18 vale para QUALQUER forma: fica no model, não no controller. */
+    if (carrinho_pendente_atendente(carrinho)) {
+        return RES_AGUARDANDO_ATENDENTE;
+    }
 
     /* 2. Revalida TODOS os produtos antes de baixar o primeiro deles.
      * Uma saída manual pode ter reduzido o estoque desde a inclusão. */

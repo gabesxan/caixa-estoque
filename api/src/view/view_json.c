@@ -30,8 +30,21 @@ void view_produto(Texto *texto, const Produto *produto)
     texto_anexar(texto, "{");
     identidade(texto, produto->codigo, produto->nome, produto->preco_centavos, produto->quantidade);
     /* Operador ?: escolhe a palavra "true" ou "false" para o JSON. */
-    texto_formatar(texto, ",\"estoque_minimo\":%d,\"estoque_baixo\":%s}",
+    texto_formatar(texto, ",\"estoque_minimo\":%d,\"estoque_baixo\":%s",
                    produto->estoque_minimo, produto_estoque_baixo(produto) ? "true" : "false");
+    texto_formatar(texto, ",\"custo_centavos\":%d", produto->custo_centavos);
+    /* Margem em PONTOS-BASE (1 bp = 0,01%): 4250 significa 42,50%.
+     * Fórmula: (preço - custo) x 10000 / preço. Sem custo informado a margem é
+     * null, porque calcular com custo 0 daria 100% e enganaria quem lê.
+     * Usamos long long porque o produto da conta pode passar de int. */
+    if (produto->custo_centavos > 0) {
+        long long margem = ((long long)produto->preco_centavos - produto->custo_centavos)
+                         * 10000LL / produto->preco_centavos;
+        texto_formatar(texto, ",\"margem_bp\":%lld", margem);
+    } else {
+        texto_anexar(texto, ",\"margem_bp\":null");
+    }
+    texto_anexar(texto, "}");
 }
 
 /* Escreve o carrinho inteiro: a lista de itens e os totais. Cada item mostra o
@@ -104,10 +117,17 @@ void view_movimento(Texto *texto, const Movimento *movimento)
  * só pega os valores e formata. "contexto" é lido apenas. */
 void view_resumo(Texto *texto, const Contexto *contexto)
 {
+    /* "valor_estoque_centavos" é a soma a PREÇO DE VENDA (quanto o estoque
+     * renderia no caixa). "valor_estoque_custo_centavos" é a soma a CUSTO, só
+     * dos produtos com custo informado; "produtos_sem_custo" diz quantos ficaram
+     * de fora, para a tela não parecer completa quando não é. */
     texto_formatar(texto, "{\"total_produtos\":%d,\"produtos_estoque_baixo\":%d,"
-                   "\"valor_estoque_centavos\":%lld,\"total_vendas\":%d,\"faturamento_centavos\":%lld,\"gravacao_ok\":%s}",
+                   "\"valor_estoque_centavos\":%lld,\"valor_estoque_custo_centavos\":%lld,"
+                   "\"produtos_sem_custo\":%d,\"total_vendas\":%d,\"faturamento_centavos\":%lld,"
+                   "\"gravacao_ok\":%s}",
                    contexto->estoque.tamanho, estoque_contar_baixo(&contexto->estoque),
-                   estoque_valor_total(&contexto->estoque), contexto->vendas.tamanho,
+                   estoque_valor_total(&contexto->estoque), estoque_valor_custo(&contexto->estoque),
+                   estoque_contar_sem_custo(&contexto->estoque), contexto->vendas.tamanho,
                    pilha_total_vendido(&contexto->vendas), contexto->gravacao_ok ? "true" : "false");
 }
 

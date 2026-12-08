@@ -146,6 +146,16 @@ requisitar DELETE /api/produtos/QA2 404 '' 'd["codigo"] == "NAO_ENCONTRADO"'
 requisitar GET /api/produtos/QA1/entrada 404 '' 'd["codigo"] == "ROTA_INEXISTENTE"'
 requisitar POST /api/carrinho/itens 400 'codigo=QA1&quantidade=1&quantidade=2' 'd["codigo"] == "INVALIDO"'
 requisitar POST /api/carrinho/itens 400 'codigo=QA1%00' 'd["codigo"] == "INVALIDO"'
+# Custo de compra: cadastro, entrada com custo (média ponderada), edição e resumo.
+requisitar POST /api/produtos 201 'codigo=QA3&nome=Custo+teste&preco_centavos=1000&quantidade=10&estoque_minimo=2&custo_centavos=600' 'd["custo_centavos"] == 600 and d["margem_bp"] == 4000'
+requisitar POST /api/produtos 201 'codigo=QA4&nome=Sem+custo&preco_centavos=500&quantidade=4&estoque_minimo=1' 'd["custo_centavos"] == 0 and d["margem_bp"] is None'
+requisitar POST /api/produtos 400 'codigo=QA5&nome=Ruim&preco_centavos=500&quantidade=1&estoque_minimo=0&custo_centavos=-1' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos 400 'codigo=QA6&nome=Ruim&preco_centavos=500&quantidade=1&estoque_minimo=0&custo_centavos=abc' 'd["codigo"] == "INVALIDO"'
+requisitar POST /api/produtos/QA3/entrada 200 'quantidade=10&custo_centavos=800' 'd["quantidade"] == 20 and d["custo_centavos"] == 700'
+requisitar POST /api/produtos/QA3/entrada 200 'quantidade=5' 'd["quantidade"] == 25 and d["custo_centavos"] == 700'
+requisitar PUT /api/produtos/QA3 200 'nome=Custo+teste&preco_centavos=1000&estoque_minimo=2&custo_centavos=500' 'd["custo_centavos"] == 500 and d["margem_bp"] == 5000'
+requisitar PUT /api/produtos/QA3 200 'nome=Custo+teste&preco_centavos=1000&estoque_minimo=2' 'd["custo_centavos"] == 500'
+requisitar GET /api/resumo 200 '' 'd["produtos_sem_custo"] >= 2 and d["valor_estoque_custo_centavos"] >= 12500'
 
 # Testa fragmentação TCP, limites, timeout e SIGINT durante um pedido incompleto.
 # Apaga apenas a cópia do disco: o SIGINT deve recuperá-la a partir da memória.

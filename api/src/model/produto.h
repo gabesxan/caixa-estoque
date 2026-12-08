@@ -23,12 +23,20 @@
 #define PRECO_MAXIMO 1000000 /* R$ 10.000,00 em centavos                 */
 #define QUANTIDADE_MAXIMA 100000
 
+/* PREÇO x CUSTO (para o estudante):
+ *   preco_centavos é o que o CLIENTE paga no caixa.
+ *   custo_centavos é o que a LOJA pagou pela mercadoria (custo médio de compra).
+ *   A diferença entre os dois é a margem de lucro. O valor do estoque a preço
+ *   de venda (valor_estoque_centavos) e a preço de custo
+ *   (valor_estoque_custo_centavos) são coisas diferentes. */
 typedef struct Produto {
     char codigo[TAM_CODIGO];   /* código de barras ou SKU: só letras/dígitos */
     char nome[TAM_NOME];       /* nome exibido; não pode ter ';' nem '\n'     */
-    int preco_centavos;        /* preço unitário em centavos (> 0)           */
+    int preco_centavos;        /* preço de VENDA unitário em centavos (> 0)  */
     int quantidade;            /* unidades em estoque (>= 0)                 */
     int estoque_minimo;        /* abaixo ou igual a isso => alerta           */
+    int custo_centavos;        /* custo médio de COMPRA em centavos; 0 = não
+                                * informado (não inventamos esse valor)       */
     struct Produto *proximo;   /* próximo nó da lista, ou NULL no fim        */
 } Produto;
 
@@ -76,8 +84,33 @@ Produto *produto_criar(const char *codigo, const char *nome,
 Resultado produto_atualizar(Produto *produto, const char *nome,
                             int preco_centavos, int estoque_minimo);
 
-/* Entrada de mercadoria: soma "quantidade" (> 0) ao estoque. */
+/* Confere um custo: 0 (não informado) ou de 1 até PRECO_MAXIMO.
+ * Devolve RES_OK ou RES_INVALIDO. */
+Resultado produto_validar_custo(int custo_centavos);
+
+/* Define o custo de compra do produto (usado no cadastro e na edição). */
+Resultado produto_definir_custo(Produto *produto, int custo_centavos);
+
+/* Entrada de mercadoria: soma "quantidade" (> 0) ao estoque.
+ * O custo NÃO muda aqui: é a função de entrada sem informação de custo. */
 Resultado produto_entrada(Produto *produto, int quantidade);
+
+/* Entrada COM custo da compra. Soma a quantidade e recalcula o custo médio
+ * com custo_medio_ponderado. "custo_entrada" = 0 significa "não informado":
+ * nesse caso o custo médio fica como estava. */
+Resultado produto_entrada_com_custo(Produto *produto, int quantidade, int custo_entrada);
+
+/* Custo médio ponderado móvel depois de uma entrada.
+ *   novo = (qtd_anterior * custo_anterior + qtd_entrada * custo_entrada)
+ *          / (qtd_anterior + qtd_entrada)
+ * Arredondado para o centavo mais próximo (metade para cima).
+ * Exemplos à mão:
+ *   3 un. a 1000 + 2 un. a 1501: (3000 + 3002) / 5 = 1200,4 -> 1200
+ *   1 un. a 100  + 1 un. a 101 : (100 + 101) / 2   = 100,5  -> 101
+ * Regras: se "custo_entrada" é 0 (não informado), o custo anterior é mantido;
+ * se "custo_anterior" é 0 (não informado), o custo novo é o da entrada. */
+int custo_medio_ponderado(int quantidade_anterior, int custo_anterior,
+                          int quantidade_entrada, int custo_entrada);
 
 /* Saída (venda, perda, avaria): subtrai "quantidade" (> 0).
  * Devolve RES_SEM_ESTOQUE se não houver unidades suficientes. */
@@ -105,8 +138,15 @@ Produto *estoque_buscar(const Estoque *estoque, const char *codigo);
 /* Desliga o nó da lista e libera a memória dele. */
 Resultado estoque_remover(Estoque *estoque, const char *codigo);
 
-/* Soma de preço x quantidade de todos os produtos, em centavos. */
+/* Soma de PREÇO DE VENDA x quantidade de todos os produtos, em centavos. */
 long long estoque_valor_total(const Estoque *estoque);
+
+/* Soma de CUSTO x quantidade, só dos produtos com custo informado (custo > 0).
+ * Produtos sem custo não entram: não inventamos o valor. */
+long long estoque_valor_custo(const Estoque *estoque);
+
+/* Quantos produtos estão sem custo informado (custo_centavos == 0). */
+int estoque_contar_sem_custo(const Estoque *estoque);
 
 /* Conta produtos com estoque baixo. */
 int estoque_contar_baixo(const Estoque *estoque);

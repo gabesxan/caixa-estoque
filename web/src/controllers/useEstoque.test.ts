@@ -17,6 +17,8 @@ const PRODUTO_AGUA: Produto = {
   quantidade: 40,
   estoque_minimo: 10,
   estoque_baixo: false,
+  custo_centavos: 0,
+  margem_bp: null,
 }
 
 const PRODUTO_PAO: Produto = {
@@ -26,6 +28,8 @@ const PRODUTO_PAO: Produto = {
   quantidade: 2,
   estoque_minimo: 5,
   estoque_baixo: true,
+  custo_centavos: 0,
+  margem_bp: null,
 }
 
 const RESUMO: ResumoEstoque = {
@@ -35,6 +39,8 @@ const RESUMO: ResumoEstoque = {
   total_vendas: 3,
   faturamento_centavos: 4500,
   gravacao_ok: true,
+  valor_estoque_custo_centavos: 0,
+  produtos_sem_custo: 0,
 }
 
 describe('controllers/useEstoque', () => {
@@ -72,6 +78,8 @@ describe('controllers/useEstoque', () => {
           quantidade: 15,
           estoque_minimo: 5,
           estoque_baixo: false,
+          custo_centavos: 0,
+          margem_bp: null,
         }
         catalogo.push(novo)
         return respostaJson(novo, 201)

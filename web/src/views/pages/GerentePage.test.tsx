@@ -34,6 +34,8 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
         quantidade: 40,
         estoque_minimo: 10,
         estoque_baixo: false,
+        custo_centavos: 0,
+        margem_bp: null,
       },
       {
         codigo: '7893',
@@ -42,6 +44,8 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
         quantidade: 2,
         estoque_minimo: 5,
         estoque_baixo: true,
+        custo_centavos: 0,
+        margem_bp: null,
       },
     ]
 
@@ -57,6 +61,8 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
           total_vendas: 1,
           faturamento_centavos: 1500,
           gravacao_ok: true,
+          valor_estoque_custo_centavos: 0,
+          produtos_sem_custo: 0,
         })
       }
       if (url.startsWith('/api/produtos') && metodo === 'GET') {
@@ -75,6 +81,8 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
           estoque_baixo:
             Number(params.get('quantidade') ?? 0) <=
             Number(params.get('estoque_minimo') ?? 0),
+          custo_centavos: 0,
+          margem_bp: null,
         }
         catalogo.push(novo)
         return respostaJson(novo, 201)

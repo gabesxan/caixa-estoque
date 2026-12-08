@@ -3,7 +3,8 @@
  *
  * Conceito para o estudante: ler um arquivo é "pegar um pedaço por vez".
  * Usamos fgets para ler uma LINHA por vez (num buffer de tamanho fixo),
- * depois quebramos a linha nos ';' para pegar os 5 campos de um produto.
+ * depois quebramos a linha nos ';' para pegar os campos de um produto:
+ * 6 campos no formato atual (com custo) ou 5 em arquivos antigos (custo = 0).
  *
  * Gravar com segurança: escrevemos num arquivo temporário (.tmp) e só
  * depois trocamos pelo arquivo original com rename. Assim, se o programa
@@ -18,7 +19,8 @@
 #include <string.h>
 
 #define TAMANHO_LINHA 256    /* maior linha aceita, incluindo o '\n'      */
-#define TOTAL_CAMPOS 5       /* codigo;nome;preco;quantidade;minimo       */
+#define TOTAL_CAMPOS 6       /* codigo;nome;preco;quantidade;minimo;custo
+                              * (arquivos antigos têm só 5 campos: custo = 0) */
 #define TAMANHO_CAMINHO 4096 /* espaço para o nome do arquivo temporário  */
 
 /* Quebra a linha nos ';' trocando cada ';' por '\0'. Guarda em "campos"
@@ -86,21 +88,28 @@ static Resultado inserir_linha(Estoque *estoque, char *linha)
 {
     char *campos[TOTAL_CAMPOS];
     int achados = dividir_linha(linha, campos, TOTAL_CAMPOS);
-    if (achados != TOTAL_CAMPOS) {
+    /* Aceitamos o formato novo (6 campos) e o antigo (5). Antigo: custo 0,
+     * porque o arquivo não tem o valor e não inventamos um. */
+    if (achados != TOTAL_CAMPOS && achados != TOTAL_CAMPOS - 1) {
         return RES_INVALIDO;
     }
 
     int preco = 0;
     int quantidade = 0;
     int minimo = 0;
+    int custo = 0;
     if (texto_para_int(campos[2], &preco) != 0 ||
         texto_para_int(campos[3], &quantidade) != 0 ||
         texto_para_int(campos[4], &minimo) != 0) {
         return RES_INVALIDO;
     }
+    if (achados == TOTAL_CAMPOS && texto_para_int(campos[5], &custo) != 0) {
+        return RES_INVALIDO;
+    }
 
     /* Mesmas regras de sempre: o arquivo não pode burlar a validação. */
-    if (produto_validar(campos[0], campos[1], preco, quantidade, minimo) != RES_OK) {
+    if (produto_validar(campos[0], campos[1], preco, quantidade, minimo) != RES_OK ||
+        produto_validar_custo(custo) != RES_OK) {
         return RES_INVALIDO;
     }
 
@@ -108,6 +117,7 @@ static Resultado inserir_linha(Estoque *estoque, char *linha)
     if (novo == NULL) {
         return RES_SEM_MEMORIA;
     }
+    novo->custo_centavos = custo; /* produto_criar começa com custo 0 */
 
     Resultado resultado = estoque_inserir(estoque, novo);
     if (resultado != RES_OK) {
@@ -170,14 +180,16 @@ Resultado persistencia_carregar(Estoque *estoque, const char *caminho)
  * Devolve 0 se tudo foi escrito ou -1 se algum fprintf falhou. */
 static int gravar_produtos(FILE *arquivo, const Estoque *estoque)
 {
-    if (fprintf(arquivo, "codigo;nome;preco_centavos;quantidade;estoque_minimo\n") < 0) {
+    /* Sempre gravamos as 6 colunas, mesmo que o arquivo de entrada tivesse 5. */
+    if (fprintf(arquivo, "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos\n") < 0) {
         return -1;
     }
 
     /* Percorre a lista com um ponteiro, do primeiro nó até o NULL final. */
     for (const Produto *p = estoque->inicio; p != NULL; p = p->proximo) {
-        if (fprintf(arquivo, "%s;%s;%d;%d;%d\n", p->codigo, p->nome,
-                    p->preco_centavos, p->quantidade, p->estoque_minimo) < 0) {
+        if (fprintf(arquivo, "%s;%s;%d;%d;%d;%d\n", p->codigo, p->nome,
+                    p->preco_centavos, p->quantidade, p->estoque_minimo,
+                    p->custo_centavos) < 0) {
             return -1;
         }
     }

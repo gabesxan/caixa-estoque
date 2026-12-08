@@ -2,8 +2,11 @@
  * persistencia.h — MODEL: grava e lê o estoque em arquivo CSV.
  *
  * Formato (separador ';', uma linha por produto, com cabeçalho):
- *   codigo;nome;preco_centavos;quantidade;estoque_minimo
- *   7891000100103;Água mineral 500ml;250;40;10
+ *   codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos
+ *   7891000100103;Água mineral 500ml;250;40;10;160
+ *
+ * Arquivos ANTIGOS com 5 colunas (sem custo) continuam sendo lidos: o custo
+ * fica 0 ("não informado"). A gravação sempre usa as 6 colunas.
  *
  * Vendas, carrinho e movimentações ficam só na memória (somem ao
  * reiniciar a API) para manter o projeto pequeno.

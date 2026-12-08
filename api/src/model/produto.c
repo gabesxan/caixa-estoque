@@ -77,6 +77,7 @@ Produto *produto_criar(const char *codigo, const char *nome,
     novo->preco_centavos = preco_centavos;
     novo->quantidade = quantidade;
     novo->estoque_minimo = estoque_minimo;
+    novo->custo_centavos = 0; /* sem custo informado: não inventamos o valor. */
     novo->proximo = NULL; /* O nó ainda não pertence a nenhuma lista. */
     return novo;
 }
@@ -96,6 +97,50 @@ Resultado produto_atualizar(Produto *produto, const char *nome,
     return RES_OK;
 }
 
+/* Confere um custo: 0 (não informado) ou de 1 até PRECO_MAXIMO. Negativo ou
+ * acima do limite é inválido. Devolve RES_OK ou RES_INVALIDO. */
+Resultado produto_validar_custo(int custo_centavos)
+{
+    if (custo_centavos < 0 || custo_centavos > PRECO_MAXIMO) {
+        return RES_INVALIDO;
+    }
+    return RES_OK;
+}
+
+/* Grava o custo de compra no produto depois de conferir a faixa. */
+Resultado produto_definir_custo(Produto *produto, int custo_centavos)
+{
+    if (produto == NULL || produto_validar_custo(custo_centavos) != RES_OK) {
+        return RES_INVALIDO;
+    }
+    produto->custo_centavos = custo_centavos;
+    return RES_OK;
+}
+
+/* Calcula o custo médio depois de uma entrada. Função PURA: não toca em nada,
+ * só recebe números e devolve o novo custo. Por isso é fácil de testar.
+ *
+ * Por que long long? quantidade (até 100 mil) x custo (até 1 milhão) passa
+ * de 2 bilhões, o limite do int. Usar long long evita estouro.
+ *
+ * Arredondamento "metade para cima": somamos metade do divisor antes de
+ * dividir. Com total 201 e divisor 2: (201 + 1) / 2 = 101 (100,5 vira 101).
+ * Para números positivos, isso é o mesmo que arredondar ao centavo mais próximo. */
+int custo_medio_ponderado(int quantidade_anterior, int custo_anterior,
+                          int quantidade_entrada, int custo_entrada)
+{
+    if (quantidade_entrada <= 0 || custo_entrada <= 0) {
+        return custo_anterior; /* entrada sem custo informado: média não muda */
+    }
+    if (quantidade_anterior <= 0 || custo_anterior <= 0) {
+        return custo_entrada;  /* nada antes, ou custo anterior não informado */
+    }
+    long long total = (long long)quantidade_anterior * custo_anterior
+                    + (long long)quantidade_entrada * custo_entrada;
+    long long divisor = (long long)quantidade_anterior + quantidade_entrada;
+    return (int)((total + divisor / 2) / divisor);
+}
+
 /* Soma unidades positivas ao produto; retorna RES_INVALIDO acima do limite. */
 Resultado produto_entrada(Produto *produto, int quantidade)
 {
@@ -105,6 +150,25 @@ Resultado produto_entrada(Produto *produto, int quantidade)
         return RES_INVALIDO;
     }
     produto->quantidade += quantidade;
+    return RES_OK;
+}
+
+/* Entrada com custo: guarda a quantidade anterior ANTES de somar, porque o
+ * custo médio usa o estoque que existia antes da chegada da mercadoria.
+ * Se produto_entrada recusar, nada muda (nem o custo). */
+Resultado produto_entrada_com_custo(Produto *produto, int quantidade, int custo_entrada)
+{
+    if (produto == NULL || produto_validar_custo(custo_entrada) != RES_OK) {
+        return RES_INVALIDO;
+    }
+    int quantidade_anterior = produto->quantidade;
+    Resultado resultado = produto_entrada(produto, quantidade);
+    if (resultado != RES_OK) {
+        return resultado;
+    }
+    produto->custo_centavos = custo_medio_ponderado(quantidade_anterior,
+                                                    produto->custo_centavos,
+                                                    quantidade, custo_entrada);
     return RES_OK;
 }
 
@@ -252,6 +316,31 @@ long long estoque_valor_total(const Estoque *estoque)
         total += (long long)atual->preco_centavos * atual->quantidade;
     }
     return total;
+}
+
+/* Soma CUSTO x quantidade só dos produtos com custo informado. Produtos sem
+ * custo (0) são pulados: somar 0 seria esconder que falta informação. */
+long long estoque_valor_custo(const Estoque *estoque)
+{
+    long long total = 0;
+    for (const Produto *atual = estoque->inicio; atual != NULL; atual = atual->proximo) {
+        if (atual->custo_centavos > 0) {
+            total += (long long)atual->custo_centavos * atual->quantidade;
+        }
+    }
+    return total;
+}
+
+/* Conta produtos sem custo informado (custo_centavos == 0). */
+int estoque_contar_sem_custo(const Estoque *estoque)
+{
+    int quantidade = 0;
+    for (const Produto *atual = estoque->inicio; atual != NULL; atual = atual->proximo) {
+        if (atual->custo_centavos == 0) {
+            ++quantidade;
+        }
+    }
+    return quantidade;
 }
 
 /* Conta nós em alerta no estoque recebido; devolve a contagem. */

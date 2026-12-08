@@ -28,8 +28,11 @@
 
 ```jsonc
 // Produto
+// preco_centavos é preço de VENDA; custo_centavos é custo médio de COMPRA (0 = não informado).
+// margem_bp = (preço − custo) × 10000 / preço, em pontos-base (4250 = 42,50%); null sem custo.
 { "codigo": "7891000100103", "nome": "Água mineral 500ml", "preco_centavos": 250,
-  "quantidade": 40, "estoque_minimo": 10, "estoque_baixo": false }
+  "quantidade": 40, "estoque_minimo": 10, "estoque_baixo": false,
+  "custo_centavos": 155, "margem_bp": 3800 }
 
 // Carrinho
 { "itens": [ { "codigo": "7891000100103", "nome": "Água mineral 500ml",
@@ -54,13 +57,15 @@
 |---|---|---|---|
 | GET | `/api/produtos` | query `busca=` (nome ou código, sem diferenciar maiúsculas) e/ou `baixo=1` | `{"produtos": [Produto], "total": n}` |
 | GET | `/api/produtos/:codigo` | — | `Produto` |
-| POST | `/api/produtos` | `codigo, nome, preco_centavos, quantidade, estoque_minimo` | 201 `Produto` |
-| PUT | `/api/produtos/:codigo` | `nome, preco_centavos, estoque_minimo` | `Produto` |
+| POST | `/api/produtos` | `codigo, nome, preco_centavos, quantidade, estoque_minimo`, opcional `custo_centavos` (omitido = 0) | 201 `Produto` |
+| PUT | `/api/produtos/:codigo` | `nome, preco_centavos, estoque_minimo`, opcional `custo_centavos` (omitido = não muda) | `Produto` |
 | DELETE | `/api/produtos/:codigo` | — | `{"mensagem": "Produto removido"}` (409 EM_USO se está no carrinho) |
-| POST | `/api/produtos/:codigo/entrada` | `quantidade` | `Produto` |
+| POST | `/api/produtos/:codigo/entrada` | `quantidade`, opcional `custo_centavos` do lote | `Produto` (custo vira média ponderada: `(qtd_atual×custo_atual + qtd_entrada×custo_entrada) / (qtd_atual + qtd_entrada)`, arredondada metade para cima; se o custo atual for 0 ou não houver estoque anterior, adota o custo da entrada; sem custo na entrada, o custo não muda) |
 | POST | `/api/produtos/:codigo/saida` | `quantidade` | `Produto` |
 | GET | `/api/movimentacoes` | — | `{"movimentacoes": [Movimento]}` (mais recente primeiro, até 50) |
-| GET | `/api/resumo` | — | `{"total_produtos", "produtos_estoque_baixo", "valor_estoque_centavos", "total_vendas", "faturamento_centavos", "gravacao_ok"}` |
+| GET | `/api/resumo` | — | `{"total_produtos", "produtos_estoque_baixo", "valor_estoque_centavos", "valor_estoque_custo_centavos", "produtos_sem_custo", "total_vendas", "faturamento_centavos", "gravacao_ok"}` |
+
+`valor_estoque_centavos` continua sendo o valor a preço de VENDA. `valor_estoque_custo_centavos` soma custo × quantidade só dos produtos com custo informado; `produtos_sem_custo` conta os que estão fora dessa soma.
 
 ## Rotas — Caixa de autoatendimento
 

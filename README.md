@@ -12,7 +12,7 @@ Projeto didático para a disciplina de **Estrutura de Dados**: um totem de autoa
 
 | Documento | O que explica |
 |---|---|
-| [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md) | Cada estrutura de dados, onde está no código, por que foi usada e o custo das operações, com diagramas |
+| [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md) | Cada estrutura de dados, onde está no código, por que foi usada e o custo das operações, com diagramas; a seção 13 é o mapa de todos os ponteiros usados |
 | [docs/fluxogramas.md](docs/fluxogramas.md) | Arquitetura MVC, requisição, totem, finalização da compra, estoque, ciclo de memória, pagamento com estados, +18 e atendente, inventário e gravação em disco |
 | [docs/contrato-api.md](docs/contrato-api.md) | Rotas da primeira versão, formatos de entrada e saída e códigos de erro |
 | [docs/contrato-api-v2-caixa.md](docs/contrato-api-v2-caixa.md) | Rotas novas do caixa: pagamento com estados e atendente/+18 |

@@ -206,3 +206,35 @@ custo_novo = (qtd_antes × custo_antes + qtd_entrada × custo_entrada) / (qtd_an
 ```
 
 Tudo em centavos inteiros, com a soma em `long long` e arredondamento para o inteiro mais próximo (meio para cima). Exemplo: 10 unidades a R$ 2,00 + 10 a R$ 3,00 → custo médio R$ 2,50. Custo `0` significa "não informado" e não altera a média. A margem sai em pontos-base: `(preço − custo) × 10000 / preço` (4250 = 42,50%).
+
+---
+
+## 13. Mapa dos ponteiros: onde e por quê
+
+Resumo de **todos os tipos de ponteiro** usados na API em C, com o arquivo e o motivo.
+
+| # | Tipo de ponteiro | Onde | Para quê |
+|---|---|---|---|
+| 1 | **Ponteiro para nó** (`Produto *proximo`) | `model/produto.h:43` | Encadear a lista ordenada do estoque; cada nó é alocado com `malloc` e liberado com `free` |
+| 2 | **Ponteiro para ponteiro** (`Produto **elo`) | `model/produto.c:310` | Remover do estoque sem caso especial para o primeiro nó: `*elo = removido->proximo` |
+| 3 | **Ponteiro para ponteiro** no carrinho (`ItemCarrinho **fim`, `**elo`) | `model/carrinho.c:71` e `:105` | Inserir no fim e remover itens com o mesmo truque do elo |
+| 4 | **Ponteiro emprestado** (item aponta para o nó do estoque) | `model/carrinho.c:68` | O carrinho não copia o produto: usa o endereço; o preço fica sempre atualizado |
+| 5 | **Comparação de endereços** (identidade) | `model/carrinho.c:122` (`carrinho_contem`) e `model/inventario.c:56` | Saber se é *o mesmo* produto: evita ponteiro pendurado (409 `EM_USO`) e contagem repetida no inventário |
+| 6 | **Vetor de ponteiros para nós** | `model/inventario.h:32` | Validar todas as contagens antes; depois aplicar direto nos nós, sem buscar de novo |
+| 7 | **Ponteiro na pilha** (`Venda *topo`, `*abaixo`) | `model/venda.h:41-45` | Pilha encadeada de vendas; `pilha_topo` é O(1) |
+| 8 | **Vetor dinâmico** (`ItemVenda *itens = malloc(...)`) | `model/venda.c:55` | Copiar os itens no momento da venda, do tamanho exato |
+| 9 | **`realloc` em buffer que cresce** | `view/texto.c:50` e `model/historico.c:255` | JSON de tamanho desconhecido e fila de pendências de gravação; dobra a capacidade (O(1) amortizado) |
+| 10 | **Vetor de ponteiros `const`** (`const Venda **ordem`) | `model/historico.c:286` | Inverter a pilha para gravar as vendas em ordem, sem copiar nenhuma venda |
+| 11 | **Ponteiro para função: rotas** (`Acao`) | `http/roteador.h:7` | Tabela com 22 rotas; criar rota é acrescentar uma linha |
+| 12 | **Ponteiro para função: filtros** (`FiltroProduto`) | `model/produto.h:53` | Mesma busca serve para "todos", "por texto" e "estoque baixo" |
+| 13 | **Ponteiro para função: regras de motivo** (`MotivoPermitido`) | `controller/contexto.h:38` | Uma função lê o motivo; a regra (saída ou inventário) vem como parâmetro |
+| 14 | **`void *` genérico** (`const void *contexto`) | `model/produto.h:53` | O filtro recebe dados de qualquer tipo (ex.: o texto da busca) |
+| 15 | **Parâmetro de saída** (`int *saida`, `MotivoMovimento *saida`) | `http/formulario.c`, `controller/contexto.h:40` | A função devolve o código de erro no retorno e o valor pelo ponteiro |
+| 16 | **Ponteiro para ponteiro de saída** (`const Venda **venda_criada`) | `model/caixa.h:27` | Devolver ao controller o endereço da venda recém-empilhada |
+| 17 | **Ponteiro de fim do `strtol`** (`char *fim`) | `http/formulario.c:115` | Detectar sobra de caracteres (`"12abc"` é recusado) |
+| 18 | **Aritmética de ponteiro em texto** (`strchr`, `++digito`) | `http/roteador.c:68`, `http/formulario.c:82` | Cortar caminho e corpo da requisição sem copiar a string |
+| 19 | **Estado passado por ponteiro** (`Contexto *`) | `main.c:31-32`, `controller/*` | Um único estado da aplicação, sem variável global |
+| 20 | **`const` em ponteiros** (`const Produto *`, `const Requisicao *`) | em todo o código | Deixar claro quem só lê e quem pode alterar |
+| 21 | **`argv` (`char **`)** | `main.c:17` | Porta e caminhos dos arquivos vindos da linha de comando |
+
+**Posse da memória (quem dá `free`):** o estoque é dono dos nós de produto, o carrinho é dono só dos seus itens (o produto é emprestado), a pilha é dona das vendas, e o vetor do inventário só empresta. `contexto_liberar` solta tudo na ordem certa: primeiro as referências, depois os produtos e as vendas. Os testes rodam com AddressSanitizer para pegar vazamento, uso depois do `free` e acesso fora do vetor.

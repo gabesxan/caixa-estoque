@@ -1,6 +1,7 @@
-// Camada VIEW (MVC) — Recibo pós-pagamento com toque de arcade no troco.
+// Camada VIEW (MVC) — Recibo pós-pagamento com selo de demonstração e toque arcade no troco.
 // Microinteração 3: cédulas/moedas de troco_detalhado entram em cascata (stagger 40 ms).
 
+import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import type { Venda } from '../../models/contrato'
 import {
@@ -18,20 +19,36 @@ interface ReciboVendaProps {
 
 export function ReciboVenda({ venda, onNovaCompra }: ReciboVendaProps) {
   const temTroco = venda.troco_centavos > 0
+  const tituloReciboRef = useRef<HTMLHeadingElement>(null)
+
+  // Após finalizar o pagamento, move o foco para o recibo para leitura e navegação por teclado.
+  useEffect(() => {
+    tituloReciboRef.current?.focus()
+  }, [venda.id])
 
   return (
     <main className="tela-recibo" aria-label="Recibo da compra">
+      <h1 className="sr-only">Recibo da compra no totem Bip!</h1>
       <section className="recibo-papel">
         <div className="recibo-borda-topo" aria-hidden="true" />
 
         <div className="recibo-corpo">
+          <div className="selo-demo-topo">
+            <MaterialIcon name="info" size={16} />
+            <span>Pagamento de demonstração · sem cobrança real</span>
+          </div>
+
           <div className="carimbo-pago">
             <MaterialIcon name="check_circle" size={22} />
             <span>Compra paga</span>
           </div>
 
           <div style={{ textAlign: 'center' }}>
-            <h2 style={{ margin: '0 0 4px', fontSize: '1.35rem', fontWeight: 800 }}>
+            <h2
+              ref={tituloReciboRef}
+              tabIndex={-1}
+              style={{ margin: '0 0 4px', fontSize: '1.35rem', fontWeight: 800 }}
+            >
               Recibo Bip! #{String(venda.id).padStart(4, '0')}
             </h2>
             <div

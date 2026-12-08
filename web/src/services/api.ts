@@ -10,11 +10,14 @@ import {
   type DadosEdicaoProduto,
   type FormaPagamento,
   type MensagemApi,
+  type MotivoAtendimento,
   type PayloadErroApi,
   type Produto,
   type RespostaMovimentacoes,
+  type RespostaPagamento,
   type RespostaProdutos,
   type RespostaVendas,
+  type ResultadoSimulacaoPagamento,
   type ResumoEstoque,
   type Venda,
 } from '../models/contrato'
@@ -215,4 +218,45 @@ export function finalizarPagamento(
       recebido_centavos: forma === 'dinheiro' ? recebidoCentavos : undefined,
     }),
   )
+}
+
+export function iniciarPagamentoSimulado(
+  forma: 'cartao' | 'pix',
+): Promise<RespostaPagamento> {
+  return requisitar<RespostaPagamento>(
+    '/carrinho/pagamento',
+    opcoesFormulario('POST', { forma }),
+  )
+}
+
+export function obterPagamento(): Promise<RespostaPagamento> {
+  return requisitar<RespostaPagamento>('/pagamento')
+}
+
+export function simularPagamentoApi(
+  resultado: ResultadoSimulacaoPagamento,
+): Promise<Venda | RespostaPagamento> {
+  return requisitar<Venda | RespostaPagamento>(
+    '/pagamento/simular',
+    opcoesFormulario('POST', { resultado }),
+  )
+}
+
+export function cancelarPagamentoApi(): Promise<RespostaPagamento> {
+  return requisitar<RespostaPagamento>('/pagamento', {
+    method: 'DELETE',
+  })
+}
+
+export function chamarAtendenteApi(motivo: MotivoAtendimento): Promise<Carrinho> {
+  return requisitar<Carrinho>(
+    '/atendente/chamar',
+    opcoesFormulario('POST', { motivo }),
+  )
+}
+
+export function liberarAtendenteApi(): Promise<Carrinho> {
+  return requisitar<Carrinho>('/atendente/liberar', {
+    method: 'POST',
+  })
 }

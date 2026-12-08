@@ -1,7 +1,7 @@
 // Camada MODEL (MVC) — Funções puras de formatação, validação e mensagens do totem.
 // Sem dependência de React ou fetch, o que torna os testes diretos e determinísticos.
 
-import type { CodigoErroApi, FormaPagamento } from './contrato'
+import type { CodigoErroApi, FormaPagamento, MotivoAtendimento } from './contrato'
 
 /**
  * Formata um valor inteiro em centavos para moeda brasileira (ex.: 499 -> "R$ 4,99").
@@ -91,6 +91,13 @@ export function rotuloFormaPagamento(forma: FormaPagamento): string {
 }
 
 /**
+ * Rótulo do motivo do chamado de atendente no overlay do totem.
+ */
+export function rotuloMotivoAtendimento(motivo: MotivoAtendimento): string {
+  return motivo === 'idade' ? 'Motivo: Conferência +18' : 'Motivo: Ajuda no caixa'
+}
+
+/**
  * Traduz o código de erro da API para o tom direto de mercadinho definido pelo CMO.
  */
 export function mensagemErroCaixa(codigo: CodigoErroApi, fallback?: string): string {
@@ -101,12 +108,18 @@ export function mensagemErroCaixa(codigo: CodigoErroApi, fallback?: string): str
       return 'Esgotado na prateleira'
     case 'PAGAMENTO_INSUFICIENTE':
       return 'Valor recebido menor que o total da compra'
+    case 'PAGAMENTO_PENDENTE':
+      return 'Tem um pagamento em andamento'
+    case 'SEM_PAGAMENTO_PENDENTE':
+      return 'Não há pagamento aguardando confirmação'
+    case 'AGUARDANDO_ATENDENTE':
+      return 'Tem item +18 no cupom — chame o atendente para liberar o pagamento'
     case 'CARRINHO_VAZIO':
       return 'Passe pelo menos um item antes de pagar'
     case 'INVALIDO':
       return fallback || 'Confira os dados digitados'
     case 'EAN_INVALIDO':
-      return 'Código de barras inválido — confere os números'
+      return 'Código inválido — confira os números ou o dígito verificador'
     case 'REDE':
       return 'Sem conexão com o servidor do caixa'
     default:

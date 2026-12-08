@@ -167,4 +167,81 @@ describe('views/TotemPage — fluxo completo do caixa', () => {
     expect(await screen.findByText('Ops, código não encontrado')).toBeInTheDocument()
     await waitFor(() => expect(campo).toHaveFocus())
   })
+
+  it('permite passar produto e pagar usando apenas o teclado (Enter e Tab)', async () => {
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      const metodo = init?.method ?? 'GET'
+      if (url === '/api/carrinho' && metodo === 'GET') {
+        return respostaJson(CARRINHO_VAZIO)
+      }
+      if (url.startsWith('/api/produtos')) {
+        return respostaJson({ produtos: [], total: 0 })
+      }
+      if (url === '/api/carrinho/itens' && metodo === 'POST') {
+        return respostaJson(CARRINHO_CAFE)
+      }
+      if (url === '/api/carrinho/pagamento' && metodo === 'POST') {
+        return respostaJson(VENDA_CAFE, 201)
+      }
+      return respostaJson({}, 404)
+    })
+
+    const user = userEvent.setup()
+    render(
+      <MotionConfig reducedMotion="always">
+        <MemoryRouter>
+          <TotemPage />
+        </MemoryRouter>
+      </MotionConfig>,
+    )
+
+    // Foco inicial já nasce no botão "Começar compras" -> Enter abre o caixa
+    const btnComecar = screen.getByRole('button', { name: /Começar compras/i })
+    await waitFor(() => expect(btnComecar).toHaveFocus())
+    await user.keyboard('{Enter}')
+
+    // Foco vai automaticamente para o campo de código -> digita e pressiona Enter
+    const campo = await screen.findByLabelText(/Bipa ou digita o código/i)
+    await waitFor(() => expect(campo).toHaveFocus())
+    await user.keyboard('7892{Enter}')
+    expect(await screen.findByText('Café torrado 250g')).toBeInTheDocument()
+
+    // Navega por Tab até o botão Pagar e pressiona Enter
+    const btnPagar = screen.getByRole('button', { name: /^Pagar$/i })
+    for (let i = 0; i < 30 && document.activeElement !== btnPagar; i += 1) {
+      await user.tab()
+    }
+    expect(btnPagar).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    // Na tela de pagamento, foca o título -> Tab até o campo de valor recebido -> digita 20,00
+    const campoRecebido = await screen.findByLabelText(/Valor recebido/i)
+    for (let i = 0; i < 15 && document.activeElement !== campoRecebido; i += 1) {
+      await user.tab()
+    }
+    expect(campoRecebido).toHaveFocus()
+    await user.keyboard('20,00')
+
+    // Tab até "Confirmar pagamento" e Enter
+    const btnConfirmar = screen.getByRole('button', { name: /Confirmar pagamento/i })
+    for (let i = 0; i < 30 && document.activeElement !== btnConfirmar; i += 1) {
+      await user.tab()
+    }
+    expect(btnConfirmar).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    // Após pagar, foco vai para o título do recibo
+    const tituloRecibo = await screen.findByRole('heading', { name: /Recibo Bip!/i })
+    await waitFor(() => expect(tituloRecibo).toHaveFocus())
+
+    // Próximo Tab leva a "Nova compra" -> Enter volta ao início com foco no botão inicial
+    await user.tab()
+    const btnNovaCompra = screen.getByRole('button', { name: /Nova compra/i })
+    expect(btnNovaCompra).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    const btnInicioNovamente = await screen.findByRole('button', { name: /Começar compras/i })
+    await waitFor(() => expect(btnInicioNovamente).toHaveFocus())
+  })
 })

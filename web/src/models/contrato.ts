@@ -1,4 +1,4 @@
-// Camada MODEL (MVC) — Tipos exatos do contrato da API em C (docs/contrato-api.md).
+// Camada MODEL (MVC) — Tipos exatos dos contratos da API em C (docs/contrato-api.md e docs/contrato-api-v2-caixa.md).
 // Todos os valores monetários trafegam em centavos inteiros para evitar erro de ponto flutuante.
 
 /** Aviso de sucesso em memória cuja gravação em disco ainda está pendente. */
@@ -13,6 +13,7 @@ export interface Produto extends AvisoGravacao {
   quantidade: number
   estoque_minimo: number
   estoque_baixo: boolean
+  restrito_idade?: boolean
 }
 
 export interface RespostaProdutos extends AvisoGravacao {
@@ -26,12 +27,14 @@ export interface DadosCadastroProduto {
   preco_centavos: number
   quantidade: number
   estoque_minimo: number
+  restrito_idade?: boolean
 }
 
 export interface DadosEdicaoProduto {
   nome: string
   preco_centavos: number
   estoque_minimo: number
+  restrito_idade?: boolean
 }
 
 export interface ItemCarrinho {
@@ -41,15 +44,42 @@ export interface ItemCarrinho {
   quantidade: number
   subtotal_centavos: number
   disponivel: number
+  restrito_idade?: boolean
+  liberado?: boolean
+}
+
+export type MotivoAtendimento = 'ajuda' | 'idade'
+
+export interface Atendimento {
+  motivo: MotivoAtendimento
+  estado: 'chamado'
 }
 
 export interface Carrinho extends AvisoGravacao {
   itens: ItemCarrinho[]
   total_centavos: number
   total_unidades: number
+  pendente_atendente?: boolean
+  atendimento?: Atendimento | null
 }
 
 export type FormaPagamento = 'dinheiro' | 'cartao' | 'pix'
+
+export type EstadoPagamento = 'pendente' | 'recusado'
+
+export type ResultadoSimulacaoPagamento = 'aprovado' | 'recusado'
+
+export interface Pagamento {
+  forma: 'cartao' | 'pix'
+  estado: EstadoPagamento
+  total_centavos: number
+  tentativas: number
+  pix_copia_cola?: string
+}
+
+export interface RespostaPagamento {
+  pagamento: Pagamento | null
+}
 
 export interface ItemVenda {
   codigo: string
@@ -72,6 +102,7 @@ export interface Venda extends AvisoGravacao {
   recebido_centavos: number
   troco_centavos: number
   troco_detalhado: CedulaTroco[]
+  demonstracao?: boolean
 }
 
 export interface RespostaVendas extends AvisoGravacao {
@@ -121,6 +152,9 @@ export type CodigoErroApi =
   | 'EM_USO'
   | 'CARRINHO_VAZIO'
   | 'PAGAMENTO_INSUFICIENTE'
+  | 'PAGAMENTO_PENDENTE'
+  | 'SEM_PAGAMENTO_PENDENTE'
+  | 'AGUARDANDO_ATENDENTE'
   | 'SEM_MEMORIA'
   | 'ERRO_ARQUIVO'
   | 'EAN_INVALIDO'
@@ -150,6 +184,8 @@ export const CARRINHO_VAZIO: Carrinho = {
   itens: [],
   total_centavos: 0,
   total_unidades: 0,
+  pendente_atendente: false,
+  atendimento: null,
 }
 
 export const RESUMO_VAZIO: ResumoEstoque = {

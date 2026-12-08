@@ -12,10 +12,21 @@ import { PainelPagamento } from '../components/PainelPagamento'
 import { ReciboVenda } from '../components/ReciboVenda'
 import { TecladoNumerico } from '../components/TecladoNumerico'
 
+import { EstadoPagamento } from '../components/EstadoPagamento'
+import { AtendenteOverlay } from '../components/AtendenteOverlay'
+
 export function TotemPage() {
   const caixa = useCaixa()
+  const botaoInicioRef = useRef<HTMLButtonElement>(null)
   const campoCodigoRef = useRef<HTMLInputElement>(null)
   const [linhaCodigoScope, animarLinhaCodigo] = useAnimate<HTMLDivElement>()
+
+  // Move o foco para o botão inicial ao abrir ou voltar para o início (ex.: após Nova compra).
+  useEffect(() => {
+    if (caixa.etapa === 'inicio') {
+      botaoInicioRef.current?.focus()
+    }
+  }, [caixa.etapa])
 
   // Mantém o foco pronto para o leitor de código de barras após cada bip (válido ou inválido).
   useEffect(() => {
@@ -49,11 +60,20 @@ export function TotemPage() {
           <span className="marca-bip-sub">Caixa &amp; Estoque</span>
         </div>
 
+        <nav className="acoes-demo" aria-label="Ações do totem">
+          <button className="btn-secundario" disabled={caixa.carregando} onClick={() => void caixa.chamarAtendente('ajuda')}>
+            <MaterialIcon name="notifications_active" size={20} />Chamar atendente
+          </button>
         <Link to="/gerente" className="link-gerente" aria-label="Área do gerente">
           <MaterialIcon name="inventory_2" size={18} />
           <span>Gerente</span>
         </Link>
+        </nav>
       </header>
+      {caixa.carrinho.atendimento && <AtendenteOverlay atendimento={caixa.carrinho.atendimento}
+        carregando={caixa.carregando} erro={caixa.erro?.mensagem} onConfirmarLiberacao={() => void caixa.liberarAtendente()} />}
+      {(caixa.etapa === 'inicio' || caixa.etapa === 'recibo') && caixa.erro && !caixa.carrinho.atendimento &&
+        <div role="alert" className="banner-erro">{caixa.erro.mensagem}</div>}
 
       {caixa.etapa === 'inicio' && (
         <main className="tela-inicio">
@@ -73,6 +93,7 @@ export function TotemPage() {
               cartão ou Pix.
             </p>
             <button
+              ref={botaoInicioRef}
               type="button"
               className="btn-primario-grande"
               onClick={caixa.iniciarCompra}
@@ -86,6 +107,7 @@ export function TotemPage() {
 
       {caixa.etapa === 'passando' && (
         <main className="totem-grade">
+          <h1 className="sr-only">Passar compras no totem Bip!</h1>
           <section className="painel-leitor" aria-label="Leitura de produtos">
             <form className="card-leitor" onSubmit={handleSubmitCodigo} noValidate>
               <label htmlFor="campo-codigo-totem" className="label-leitor">
@@ -117,12 +139,14 @@ export function TotemPage() {
                 </button>
               </div>
 
-              {caixa.erro && (
-                <div className="banner-erro" role="alert">
-                  <MaterialIcon name="error" size={22} />
-                  <span>{caixa.erro.mensagem}</span>
-                </div>
-              )}
+              <div aria-live="assertive" aria-atomic="true">
+                {caixa.erro && (
+                  <div className="banner-erro" role="alert">
+                    <MaterialIcon name="error" size={22} />
+                    <span>{caixa.erro.mensagem}</span>
+                  </div>
+                )}
+              </div>
 
               {caixa.sugestoes.length > 0 && (
                 <ul className="lista-sugestoes" aria-label="Sugestões de produtos">
@@ -187,12 +211,16 @@ export function TotemPage() {
             onAlterarQuantidade={(cod, qtd) => void caixa.alterarQuantidade(cod, qtd)}
             onRemoverItem={(cod) => void caixa.removerItem(cod)}
             onCancelarCompra={() => void caixa.cancelarCompra()}
+            onChamarAtendenteIdade={() => void caixa.chamarAtendente('idade')}
             onPagar={caixa.irParaPagamento}
           />
         </main>
       )}
 
-      {caixa.etapa === 'pagamento' && (
+      {caixa.etapa === 'pagamento' && caixa.pagamentoAtivo && <EstadoPagamento pagamento={caixa.pagamentoAtivo}
+        ocupado={caixa.carregando} erro={caixa.erro?.mensagem} simular={caixa.simularPagamento}
+        repetir={caixa.tentarPagamentoNovamente} trocar={caixa.trocarFormaPagamento} desistir={caixa.voltarParaCarrinho} />}
+      {caixa.etapa === 'pagamento' && !caixa.pagamentoAtivo && (
         <PainelPagamento
           totalCentavos={caixa.carrinho.total_centavos}
           carregando={caixa.carregando}

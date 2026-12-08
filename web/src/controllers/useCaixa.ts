@@ -1,6 +1,7 @@
 // Camada CONTROLLER (MVC) — Hook useCaixa.
-// Centraliza o estado do totem de autoatendimento e coordena as chamadas à camada Service.
-// As Views recebem apenas dados prontos e funções de ação, sem lidar diretamente com fetch.
+// Centraliza o estado do totem de autoatendimento (incluindo máquina de estados do
+// pagamento simulado e chamado de atendente / conferência +18) e coordena as chamadas
+// à camada Service. As Views recebem apenas dados prontos e funções de ação.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -9,7 +10,10 @@ import {
   type Carrinho,
   type CodigoErroApi,
   type FormaPagamento,
+  type MotivoAtendimento,
+  type Pagamento,
   type Produto,
+  type ResultadoSimulacaoPagamento,
   type Venda,
 } from '../models/contrato'
 import {
@@ -22,9 +26,15 @@ import {
   atualizarQuantidadeItem,
   buscarProdutos,
   cancelarCarrinho,
+  cancelarPagamentoApi,
+  chamarAtendenteApi,
   finalizarPagamento,
+  iniciarPagamentoSimulado,
+  liberarAtendenteApi,
   obterCarrinho,
+  obterPagamento,
   removerItemCarrinho,
+  simularPagamentoApi,
 } from '../services/api'
 
 export type EtapaCaixa = 'inicio' | 'passando' | 'pagamento' | 'recibo'
@@ -51,6 +61,7 @@ export function useCaixa() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<ErroCaixa | null>(null)
   const [ultimoBip, setUltimoBip] = useState<UltimoBip | null>(null)
+  const [pagamentoAtivo, setPagamentoAtivo] = useState<Pagamento | null>(null)
   const [vendaConcluida, setVendaConcluida] = useState<Venda | null>(null)
 
   const contadorErroRef = useRef(0)
@@ -78,14 +89,17 @@ export function useCaixa() {
     setErro(null)
   }, [])
 
-  // Sincroniza o carrinho inicial com o servidor ao abrir o totem (GET /api/carrinho).
+  // Sincroniza o carrinho e eventual pagamento em andamento ao abrir o totem (GET /api/carrinho e GET /api/pagamento).
   useEffect(() => {
     let ativo = true
-    obterCarrinho()
-      .then((dados) => {
+    Promise.all([obterCarrinho(), obterPagamento().catch(() => ({ pagamento: null }))])
+      .then(([dadosCarrinho, dadosPagamento]) => {
         if (!ativo) return
-        setCarrinho(dados)
-        if (dados.itens.length > 0) {
+        setCarrinho(dadosCarrinho)
+        if (dadosPagamento.pagamento) {
+          setPagamentoAtivo(dadosPagamento.pagamento)
+          setEtapa('pagamento')
+        } else if (dadosCarrinho.itens.length > 0) {
           setEtapa('passando')
         }
       })
@@ -253,6 +267,7 @@ export function useCaixa() {
       setCarrinho(vazio)
       setCodigo('')
       setSugestoes([])
+      setPagamentoAtivo(null)
       setVendaConcluida(null)
       setEtapa('inicio')
       return true
@@ -264,7 +279,7 @@ export function useCaixa() {
     }
   }, [registrarErro])
 
-  /** Avança do carrinho para a tela de pagamento se houver ao menos 1 item (ação local). */
+  /** Avança do carrinho para a tela de pagamento se houver itens e nenhuma pendência +18 (ação local). */
   const irParaPagamento = useCallback(() => {
     if (carrinho.itens.length === 0) {
       contadorErroRef.current += 1
@@ -275,19 +290,50 @@ export function useCaixa() {
       })
       return
     }
+    if (carrinho.pendente_atendente) {
+      contadorErroRef.current += 1
+      setErro({
+        codigo: 'AGUARDANDO_ATENDENTE',
+        mensagem: mensagemErroCaixa('AGUARDANDO_ATENDENTE'),
+        id: contadorErroRef.current,
+      })
+      return
+    }
     setErro(null)
     setEtapa('pagamento')
-  }, [carrinho.itens.length])
+  }, [carrinho.itens.length, carrinho.pendente_atendente])
 
-  /** Volta da tela de pagamento para o cupom/carrinho (ação local). */
-  const voltarParaCarrinho = useCallback(() => {
+  /** Volta da tela de pagamento para o carrinho; se houver pagamento ativo, cancela via DELETE /api/pagamento. */
+  const voltarParaCarrinho = useCallback(async () => {
     setErro(null)
+    if (pagamentoAtivo) {
+      setCarregando(true)
+      try {
+        await cancelarPagamentoApi()
+        setPagamentoAtivo(null)
+      } catch (err) {
+        registrarErro(err)
+        return
+      } finally {
+        setCarregando(false)
+      }
+    }
     setEtapa('passando')
-  }, [])
+  }, [pagamentoAtivo, registrarErro])
 
-  /** Finaliza a venda e baixa o estoque via POST /api/carrinho/pagamento, abrindo o recibo. */
+  /** Inicia pagamento: dinheiro finaliza direto (201 Venda); cartão/Pix entram em pendente (202 Pagamento) via POST /api/carrinho/pagamento. */
   const confirmarPagamento = useCallback(
     async (forma: FormaPagamento, recebidoCentavos?: number): Promise<boolean> => {
+      if (carrinho.pendente_atendente) {
+        contadorErroRef.current += 1
+        setErro({
+          codigo: 'AGUARDANDO_ATENDENTE',
+          mensagem: mensagemErroCaixa('AGUARDANDO_ATENDENTE'),
+          id: contadorErroRef.current,
+        })
+        return false
+      }
+
       if (forma === 'dinheiro') {
         if (recebidoCentavos === undefined || recebidoCentavos < carrinho.total_centavos) {
           contadorErroRef.current += 1
@@ -303,12 +349,20 @@ export function useCaixa() {
       setCarregando(true)
       setErro(null)
       try {
-        const venda = await finalizarPagamento(forma, recebidoCentavos)
-        setVendaConcluida(venda)
-        setCarrinho(CARRINHO_VAZIO)
-        setCodigo('')
-        setSugestoes([])
-        setEtapa('recibo')
+        if (forma === 'dinheiro') {
+          const venda = await finalizarPagamento('dinheiro', recebidoCentavos)
+          setVendaConcluida(venda)
+          setPagamentoAtivo(null)
+          setCarrinho(CARRINHO_VAZIO)
+          setCodigo('')
+          setSugestoes([])
+          setEtapa('recibo')
+          return true
+        }
+
+        const res = await iniciarPagamentoSimulado(forma)
+        setPagamentoAtivo(res.pagamento)
+        setEtapa('pagamento')
         return true
       } catch (err) {
         registrarErro(err)
@@ -317,12 +371,104 @@ export function useCaixa() {
         setCarregando(false)
       }
     },
-    [carrinho.total_centavos, registrarErro],
+    [carrinho.pendente_atendente, carrinho.total_centavos, registrarErro],
   )
+
+  /** Simula o retorno da maquininha/Pix (aprovado -> 201 Venda; recusado -> 200 Pagamento recusado) via POST /api/pagamento/simular. */
+  const simularPagamento = useCallback(
+    async (resultado: ResultadoSimulacaoPagamento): Promise<boolean> => {
+      setCarregando(true)
+      setErro(null)
+      try {
+        const resposta = await simularPagamentoApi(resultado)
+        if ('id' in resposta) {
+          setVendaConcluida(resposta)
+          setPagamentoAtivo(null)
+          setCarrinho(CARRINHO_VAZIO)
+          setCodigo('')
+          setSugestoes([])
+          setEtapa('recibo')
+          return true
+        }
+        setPagamentoAtivo(resposta.pagamento)
+        return true
+      } catch (err) {
+        registrarErro(err)
+        try {
+          const estadoAtual = await obterPagamento()
+          setPagamentoAtivo(estadoAtual.pagamento)
+        } catch {
+          // Mantém o estado anterior se não conseguir reconsultar.
+        }
+        return false
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [registrarErro],
+  )
+
+  /** Reenvia a mesma forma (cartão/Pix) após recusa via POST /api/carrinho/pagamento. */
+  const tentarPagamentoNovamente = useCallback(async (): Promise<boolean> => {
+    if (!pagamentoAtivo) return false
+    return confirmarPagamento(pagamentoAtivo.forma)
+  }, [confirmarPagamento, pagamentoAtivo])
+
+  /** Cancela o pagamento pendente/recusado via DELETE /api/pagamento e volta para a escolha de forma. */
+  const trocarFormaPagamento = useCallback(async (): Promise<boolean> => {
+    setCarregando(true)
+    setErro(null)
+    try {
+      await cancelarPagamentoApi()
+      setPagamentoAtivo(null)
+      return true
+    } catch (err) {
+      registrarErro(err)
+      return false
+    } finally {
+      setCarregando(false)
+    }
+  }, [registrarErro])
+
+  /** Abre chamado de atendente (ajuda ou conferência +18) via POST /api/atendente/chamar. */
+  const chamarAtendente = useCallback(
+    async (motivo: MotivoAtendimento): Promise<boolean> => {
+      setCarregando(true)
+      setErro(null)
+      try {
+        const atualizado = await chamarAtendenteApi(motivo)
+        setCarrinho(atualizado)
+        return true
+      } catch (err) {
+        registrarErro(err)
+        return false
+      } finally {
+        setCarregando(false)
+      }
+    },
+    [registrarErro],
+  )
+
+  /** Confirma liberação simulada do atendente (libera itens +18 e fecha o chamado) via POST /api/atendente/liberar. */
+  const liberarAtendente = useCallback(async (): Promise<boolean> => {
+    setCarregando(true)
+    setErro(null)
+    try {
+      const atualizado = await liberarAtendenteApi()
+      setCarrinho(atualizado)
+      return true
+    } catch (err) {
+      registrarErro(err)
+      return false
+    } finally {
+      setCarregando(false)
+    }
+  }, [registrarErro])
 
   /** Limpa o recibo atual e retorna para a tela inicial do totem (ação local). */
   const novaCompra = useCallback(() => {
     setVendaConcluida(null)
+    setPagamentoAtivo(null)
     setCodigo('')
     setSugestoes([])
     setErro(null)
@@ -339,6 +485,7 @@ export function useCaixa() {
     carregando,
     erro,
     ultimoBip,
+    pagamentoAtivo,
     vendaConcluida,
     iniciarCompra,
     alterarCodigo,
@@ -353,6 +500,11 @@ export function useCaixa() {
     irParaPagamento,
     voltarParaCarrinho,
     confirmarPagamento,
+    simularPagamento,
+    tentarPagamentoNovamente,
+    trocarFormaPagamento,
+    chamarAtendente,
+    liberarAtendente,
     novaCompra,
   }
 }

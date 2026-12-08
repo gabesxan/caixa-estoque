@@ -63,11 +63,12 @@ describe('controllers/useCaixa', () => {
 
   it('bipa item enviando x-www-form-urlencoded e atualiza o carrinho', async () => {
     fetchMock
-      .mockResolvedValueOnce(respostaJson(CARRINHO_VAZIO)) // GET /api/carrinho inicial
+      .mockResolvedValueOnce(respostaJson(CARRINHO_VAZIO))
+      .mockResolvedValueOnce(respostaJson({ pagamento: null }))
       .mockResolvedValueOnce(respostaJson(CARRINHO_COM_AGUA)) // POST /api/carrinho/itens
 
     const { result } = renderHook(() => useCaixa())
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
 
     act(() => {
       result.current.iniciarCompra()
@@ -83,7 +84,7 @@ describe('controllers/useCaixa', () => {
     expect(result.current.carrinho.total_centavos).toBe(250)
     expect(result.current.ultimoBip?.codigo).toBe('7891000100103')
 
-    const [url, init] = fetchMock.mock.calls[1]
+    const [url, init] = fetchMock.mock.calls[2]
     expect(url).toBe('/api/carrinho/itens')
     expect(init?.method).toBe('POST')
     expect(init?.body).toBe('codigo=7891000100103&quantidade=1')
@@ -92,6 +93,7 @@ describe('controllers/useCaixa', () => {
   it('exibe os textos do CMO para NAO_ENCONTRADO e SEM_ESTOQUE', async () => {
     fetchMock
       .mockResolvedValueOnce(respostaJson(CARRINHO_VAZIO))
+      .mockResolvedValueOnce(respostaJson({ pagamento: null }))
       .mockResolvedValueOnce(
         respostaJson({ erro: 'Produto não existe', codigo: 'NAO_ENCONTRADO' }, 404),
       )
@@ -100,7 +102,7 @@ describe('controllers/useCaixa', () => {
       )
 
     const { result } = renderHook(() => useCaixa())
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
 
     await act(async () => {
       await result.current.biparCodigo('9999')
@@ -115,7 +117,8 @@ describe('controllers/useCaixa', () => {
 
   it('finaliza pagamento em dinheiro e cancela compra corretamente', async () => {
     fetchMock
-      .mockResolvedValueOnce(respostaJson(CARRINHO_COM_AGUA)) // já abre passando
+      .mockResolvedValueOnce(respostaJson(CARRINHO_COM_AGUA))
+      .mockResolvedValueOnce(respostaJson({ pagamento: null }))
       .mockResolvedValueOnce(respostaJson(VENDA_EXEMPLO, 201)) // POST pagamento
       .mockResolvedValueOnce(respostaJson(CARRINHO_VAZIO)) // DELETE cancelar
 
@@ -137,5 +140,69 @@ describe('controllers/useCaixa', () => {
       await result.current.cancelarCompra()
     })
     expect(result.current.etapa).toBe('inicio')
+  })
+  async function abrirCaixa(carrinho = CARRINHO_COM_AGUA) {
+    fetchMock.mockResolvedValueOnce(respostaJson(carrinho))
+      .mockResolvedValueOnce(respostaJson({ pagamento: null }))
+    const { result } = renderHook(() => useCaixa())
+    await waitFor(() => expect(result.current.etapa).toBe('passando'))
+    return result
+  }
+
+  const pix = { forma: 'pix', total_centavos: 250, tentativas: 1, estado: 'pendente', pix_copia_cola: 'BIPDEMO' }
+
+  it('confirma Pix somente após aprovação da simulação', async () => {
+    const caixa = await abrirCaixa()
+    fetchMock.mockResolvedValueOnce(respostaJson({ pagamento: pix }, 202))
+    await act(async () => { await caixa.current.confirmarPagamento('pix') })
+    expect(caixa.current.pagamentoAtivo).toEqual(pix)
+    expect(caixa.current.vendaConcluida).toBeNull()
+    fetchMock.mockResolvedValueOnce(respostaJson({ ...VENDA_EXEMPLO, forma: 'pix', demonstracao: true }, 201))
+    await act(async () => { await caixa.current.simularPagamento('aprovado') })
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/pagamento/simular', expect.objectContaining({body: 'resultado=aprovado'}))
+    expect(caixa.current.etapa).toBe('recibo')
+    expect(caixa.current.vendaConcluida?.forma).toBe('pix')
+    expect(caixa.current.pagamentoAtivo).toBeNull()
+  })
+
+  it('repete cartão recusado e preserva o carrinho', async () => {
+    const caixa = await abrirCaixa()
+    const cartao = { forma: 'cartao', estado: 'pendente', tentativas: 1, total_centavos: 250 }
+    fetchMock.mockResolvedValueOnce(respostaJson({ pagamento: cartao }, 202))
+      .mockResolvedValueOnce(respostaJson({ pagamento: { ...cartao, estado: 'recusado' } }))
+      .mockResolvedValueOnce(respostaJson({ pagamento: { ...cartao, tentativas: 2 } }, 202))
+    await act(async () => { await caixa.current.confirmarPagamento('cartao') })
+    await act(async () => { await caixa.current.simularPagamento('recusado') })
+    expect(caixa.current.pagamentoAtivo?.estado).toBe('recusado')
+    await act(async () => { await caixa.current.tentarPagamentoNovamente() })
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/carrinho/pagamento', expect.objectContaining({body: 'forma=cartao'}))
+    expect(caixa.current.pagamentoAtivo?.tentativas).toBe(2)
+    expect(caixa.current.carrinho).toEqual(CARRINHO_COM_AGUA)
+  })
+
+  it('impede pagamento antes da conferência e libera os itens atuais', async () => {
+    const carrinho = { ...CARRINHO_COM_AGUA, pendente_atendente: true,
+      itens: CARRINHO_COM_AGUA.itens.map(item => ({ ...item, restrito_idade: true, liberado: false })) }
+    const caixa = await abrirCaixa(carrinho)
+    act(() => caixa.current.irParaPagamento())
+    expect(caixa.current.erro?.codigo).toBe('AGUARDANDO_ATENDENTE')
+    expect(caixa.current.etapa).toBe('passando')
+    fetchMock.mockResolvedValueOnce(respostaJson({ ...carrinho, atendimento: { motivo: 'idade', estado: 'chamado' } }))
+      .mockResolvedValueOnce(respostaJson({ ...carrinho, atendimento: null, pendente_atendente: false,
+        itens: carrinho.itens.map(item => ({ ...item, liberado: true })) }))
+    await act(async () => { await caixa.current.chamarAtendente('idade') })
+    expect(caixa.current.carrinho.atendimento?.motivo).toBe('idade')
+    await act(async () => { await caixa.current.liberarAtendente() })
+    act(() => caixa.current.irParaPagamento())
+    expect(caixa.current.carrinho.itens[0].liberado).toBe(true)
+    expect(caixa.current.etapa).toBe('pagamento')
+  })
+
+  it('preserva item ao receber 409 PAGAMENTO_PENDENTE na remoção', async () => {
+    const caixa = await abrirCaixa()
+    fetchMock.mockResolvedValueOnce(respostaJson({ codigo: 'PAGAMENTO_PENDENTE', erro: 'Em andamento' }, 409))
+    await act(async () => { await caixa.current.removerItem(CARRINHO_COM_AGUA.itens[0].codigo) })
+    expect(caixa.current.erro?.mensagem).toBe('Tem um pagamento em andamento')
+    expect(caixa.current.carrinho).toEqual(CARRINHO_COM_AGUA)
   })
 })

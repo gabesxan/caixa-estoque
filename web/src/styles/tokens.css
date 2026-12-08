@@ -7,7 +7,7 @@
   --cor-fundo: #faf8f4;
   --cor-card: #ffffff;
   --cor-tinta: #16161a;
-  --cor-tinta-suave: #4a4a55;
+  --cor-tinta-suave: #4b4b55;
   --cor-borda: #ded9ce;
   --cor-borda-forte: #16161a;
   --cor-primaria: #16a34a;
@@ -83,10 +83,26 @@ body,
   height: 8px;
 }
 
-/* Foco visível de alto contraste (acessibilidade e teclado) */
-:focus-visible {
-  outline: 3px solid var(--cor-primaria);
-  outline-offset: 2px;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Foco visível de alto contraste (Direção V1 seção 5: anel 3px #16161A com 2px de respiro) */
+:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #16161a !important;
+  outline-offset: 2px !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -25,7 +25,9 @@ typedef enum {
     MOV_VENDA,
     MOV_REMOCAO,
     MOV_CANCELAMENTO,
-    MOV_ITEM_REMOVIDO
+    MOV_ITEM_REMOVIDO,
+    MOV_PAGAMENTO_RECUSADO,
+    MOV_PAGAMENTO_DESISTIDO
 } TipoMovimento;
 
 typedef struct {

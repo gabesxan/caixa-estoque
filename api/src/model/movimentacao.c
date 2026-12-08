@@ -55,6 +55,8 @@ const char *tipo_movimento_texto(TipoMovimento tipo)
     case MOV_VENDA: return "venda";
     case MOV_REMOCAO: return "remocao";
     case MOV_CANCELAMENTO: return "cancelamento";
+    case MOV_PAGAMENTO_RECUSADO: return "pagamento_recusado";
+    case MOV_PAGAMENTO_DESISTIDO: return "pagamento_desistido";
     case MOV_ITEM_REMOVIDO: return "item_removido";
     default: return "desconhecido";
     }

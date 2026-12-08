@@ -33,6 +33,8 @@ void carrinho_obter(Contexto *contexto, const Requisicao *requisicao, Resposta *
  * (sem copiar). Por isso o carrinho não libera produtos. */
 void carrinho_incluir(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
+    Resultado trava = pagamento_permitir_edicao(&contexto->pagamento);
+    if (trava != RES_OK) { view_erro(resposta, trava); return; }
     (void)parametro;
     char codigo[TAM_CODIGO];
     int quantidade;
@@ -56,6 +58,8 @@ void carrinho_incluir(Contexto *contexto, const Requisicao *requisicao, Resposta
  * "parametro" é o código que veio na URL. Quantidade 0 remove o item (regra do model). */
 void carrinho_editar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
+    Resultado trava = pagamento_permitir_edicao(&contexto->pagamento);
+    if (trava != RES_OK) { view_erro(resposta, trava); return; }
     int quantidade;
     Resultado resultado = campo_inteiro(requisicao->corpo, "quantidade", 0, 0, &quantidade);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
@@ -67,6 +71,8 @@ void carrinho_editar(Contexto *contexto, const Requisicao *requisicao, Resposta 
  * Só mexe no carrinho: o produto continua no estoque, intacto. */
 void carrinho_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
+    Resultado trava = pagamento_permitir_edicao(&contexto->pagamento);
+    if (trava != RES_OK) { view_erro(resposta, trava); return; }
     (void)requisicao;
     ItemCarrinho *item = carrinho_buscar(&contexto->carrinho, parametro);
     if (item == NULL) { view_erro(resposta, RES_NAO_ENCONTRADO); return; }
@@ -84,6 +90,8 @@ void carrinho_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta
  * baixar o estoque, porque a baixa só acontece no pagamento. */
 void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
+    Resultado trava = pagamento_permitir_edicao(&contexto->pagamento);
+    if (trava != RES_OK) { view_erro(resposta, trava); return; }
     (void)requisicao; (void)parametro;
     Resultado reserva = contexto_reservar_eventos(contexto, 1);
     if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
@@ -101,6 +109,8 @@ void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Respost
  * Se o pagamento der certo: 201 com a venda, e salvamos o estoque no CSV. */
 void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
+    Resultado trava = pagamento_permitir_edicao(&contexto->pagamento);
+    if (trava != RES_OK) { view_erro(resposta, trava); return; }
     (void)parametro;
     char texto[32];
     FormaPagamento forma;
@@ -109,6 +119,14 @@ void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *
         forma_pagamento_de_texto(texto, &forma) != RES_OK ||
         campo_inteiro(requisicao->corpo, "recebido_centavos", forma != PAGAMENTO_DINHEIRO, 0, &recebido) != RES_OK) {
         view_erro(resposta, RES_INVALIDO);
+        return;
+    }
+    /* Cartão/Pix só iniciam espera. A baixa acontecerá na rota de simulação. */
+    if (forma != PAGAMENTO_DINHEIRO) {
+        Resultado resultado = pagamento_solicitar(&contexto->pagamento, &contexto->carrinho, forma);
+        if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
+        resposta->status = 202;
+        view_pagamento(&resposta->corpo, &contexto->pagamento);
         return;
     }
     /* "venda" é um ponteiro de saída: o model preenche com a venda criada. */
@@ -120,6 +138,7 @@ void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *
     Resultado resultado = caixa_finalizar(&contexto->carrinho, &contexto->vendas,
                                           &contexto->movimentos, forma, recebido, &venda);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
+    pagamento_desistir(&contexto->pagamento); /* Dinheiro encerra eventual recusa anterior. */
     contexto_registrar_venda(contexto, venda);
     contexto_salvar(contexto); /* A baixa de estoque precisa ir para o disco. */
     resposta->status = 201;    /* 201 Created: uma venda nova foi registrada. */

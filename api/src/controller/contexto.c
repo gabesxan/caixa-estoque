@@ -17,6 +17,7 @@ void contexto_iniciar(Contexto *contexto, const char *arquivo_csv)
 {
     estoque_iniciar(&contexto->estoque);
     carrinho_iniciar(&contexto->carrinho);
+    pagamento_iniciar(&contexto->pagamento);
     pilha_iniciar(&contexto->vendas);
     fila_iniciar(&contexto->movimentos);
     contexto->gravacao_ok = 1;

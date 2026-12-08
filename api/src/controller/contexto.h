@@ -4,11 +4,13 @@
 #include "model/caixa.h"
 #include "model/persistencia.h"
 #include "model/historico.h"
+#include "model/pagamento.h"
 #include "http/servidor.h"
 
 typedef struct Contexto {
     Estoque estoque;
     Carrinho carrinho;
+    Pagamento pagamento; /* Estado da simulação, sem recurso externo. */
     PilhaVendas vendas;
     FilaMovimentos movimentos;
     Historico historico;

@@ -41,7 +41,8 @@ int main(void)
     CONFERE(historico_salvar_vendas(&historico, &vendas) == RES_OK);
     CONFERE(historico_reservar(&historico, 65) == RES_OK);
     for (int i = 0; i < 65; ++i) {
-        Movimento movimento = {MOV_ENTRADA, "A1", "Cafe", i, 12345 + i};
+        TipoMovimento tipo = i == 64 ? MOV_PAGAMENTO_DESISTIDO : i == 63 ? MOV_PAGAMENTO_RECUSADO : MOV_ENTRADA;
+        Movimento movimento = {tipo, "A1", "Cafe", i, 12345 + i};
         historico_registrar(&historico, &movimento);
     }
     CONFERE(historico_salvar_movimentos(&historico) == RES_OK && historico.quantidade == 0);
@@ -61,6 +62,8 @@ int main(void)
     CONFERE(vendas.tamanho == 2 && vendas.topo->id == 8 && vendas.topo->abaixo->id == 4);
     CONFERE(vendas.proximo_id == 9 && vendas.topo->itens[0].quantidade == 2);
     CONFERE(vendas.topo->abaixo->troco_centavos == 500);
+    CONFERE(fila_obter_recente(&fila, 0)->tipo == MOV_PAGAMENTO_DESISTIDO);
+    CONFERE(fila_obter_recente(&fila, 1)->tipo == MOV_PAGAMENTO_RECUSADO);
     CONFERE(fila.quantidade == 50 && fila_obter_recente(&fila, 0)->quantidade == 64);
     CONFERE(fila_obter_recente(&fila, 49)->data == 12360 && historico.proximo_evento == 66);
     /* Uma venda completa após um bloco incompleto precisa continuar recuperável. */

@@ -76,6 +76,27 @@ int main(void)
     chamar(&contexto, "POST", "/api/carrinho/pagamento", "", "forma=dinheiro&recebido_centavos=249", 402, "PAGAMENTO_INSUFICIENTE");
     chamar(&contexto, "POST", "/api/carrinho/pagamento", "", "forma=dinheiro&recebido_centavos=500", 201, "\"troco_centavos\":250");
     CONFERE(contexto.estoque.inicio->quantidade == 4 && carrinho_vazio(&contexto.carrinho));
+    chamar(&contexto, "GET", "/api/pagamento", "", "", 200, "\"pagamento\":null");
+    chamar(&contexto, "POST", "/api/carrinho/itens", "", "codigo=A1", 200, "\"total_centavos\":250");
+    chamar(&contexto, "POST", "/api/carrinho/pagamento", "", "forma=pix", 202, "\"estado\":\"pendente\"");
+    chamar(&contexto, "POST", "/api/carrinho/itens", "", "codigo=A1", 409, "PAGAMENTO_PENDENTE");
+    chamar(&contexto, "PUT", "/api/carrinho/itens/A1", "", "quantidade=2", 409, "PAGAMENTO_PENDENTE");
+    chamar(&contexto, "DELETE", "/api/carrinho/itens/A1", "", "", 409, "PAGAMENTO_PENDENTE");
+    chamar(&contexto, "DELETE", "/api/carrinho", "", "", 409, "PAGAMENTO_PENDENTE");
+    chamar(&contexto, "POST", "/api/carrinho/pagamento", "", "forma=dinheiro&recebido_centavos=500", 409, "PAGAMENTO_PENDENTE");
+    chamar(&contexto, "POST", "/api/pagamento/simular", "", "resultado=outro", 400, "INVALIDO");
+    chamar(&contexto, "POST", "/api/pagamento/simular", "", "resultado=recusado", 200, "\"estado\":\"recusado\"");
+    chamar(&contexto, "PUT", "/api/carrinho/itens/A1", "", "quantidade=2", 200, "\"total_centavos\":500");
+    chamar(&contexto, "POST", "/api/carrinho/pagamento", "", "forma=cartao", 202, "\"tentativas\":2");
+    contexto.estoque.inicio->quantidade = 0;
+    chamar(&contexto, "POST", "/api/pagamento/simular", "", "resultado=aprovado", 409, "SEM_ESTOQUE");
+    chamar(&contexto, "GET", "/api/pagamento", "", "", 200, "\"estado\":\"recusado\"");
+    contexto.estoque.inicio->quantidade = 4;
+    chamar(&contexto, "DELETE", "/api/pagamento", "", "", 200, "\"pagamento\":null");
+    chamar(&contexto, "POST", "/api/pagamento/simular", "", "resultado=aprovado", 409, "SEM_PAGAMENTO_PENDENTE");
+    chamar(&contexto, "POST", "/api/carrinho/pagamento", "", "forma=cartao", 202, "\"tentativas\":1");
+    chamar(&contexto, "DELETE", "/api/pagamento", "", "", 200, "\"pagamento\":null");
+    chamar(&contexto, "DELETE", "/api/carrinho", "", "", 200, "\"itens\":[]");
     /* Caminho impossível: decisão do CTO mantém a operação e o sucesso. */
     contexto.arquivo_csv = "/diretorio-inexistente-caixa/dados.csv";
     chamar(&contexto, "POST", "/api/produtos/A1/entrada", "", "quantidade=1", 200, "\"quantidade\":5");

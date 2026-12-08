@@ -7,6 +7,8 @@
 void view_produto(Texto *texto, const Produto *produto);
 void view_carrinho(Texto *texto, const Carrinho *carrinho);
 void view_venda(Texto *texto, const Venda *venda);
+/* Escreve envelope pagamento/null, com exemplo Pix inválido de demonstração. */
+void view_pagamento(Texto *texto, const Pagamento *pagamento);
 void view_movimento(Texto *texto, const Movimento *movimento);
 void view_resumo(Texto *texto, const Contexto *contexto);
 /* Traduz Resultado para status e objeto de erro; limpa corpo anterior. */

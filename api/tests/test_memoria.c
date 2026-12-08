@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "model/caixa.h"
+#include "model/pagamento.h"
 
 static int alocacoes_antes_falha = -1;
 static int verificacoes;
@@ -61,6 +62,15 @@ int main(void)
         CONFERE(criada == NULL && vendas.topo == NULL && vendas.proximo_id == 1);
         CONFERE(vendas.tamanho == 0 && movimentos.quantidade == 0);
         CONFERE(carrinho_total_unidades(&carrinho) == 2 && produto->quantidade == 10);
+    }
+    for (int falha = 0; falha < 2; ++falha) {
+        Pagamento pagamento;
+        pagamento_iniciar(&pagamento);
+        CONFERE(pagamento_solicitar(&pagamento, &carrinho, PAGAMENTO_PIX) == RES_OK);
+        alocacoes_antes_falha = falha;
+        CONFERE(pagamento_aprovar(&pagamento, &carrinho, &vendas, &movimentos, &criada) == RES_SEM_MEMORIA);
+        CONFERE(pagamento.estado == PAGAMENTO_RECUSADO && criada == NULL);
+        CONFERE(vendas.tamanho == 0 && produto->quantidade == 10 && carrinho_total_unidades(&carrinho) == 2);
     }
     alocacoes_antes_falha = -1;
     CONFERE(caixa_finalizar(&carrinho, &vendas, &movimentos,

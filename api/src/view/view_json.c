@@ -72,7 +72,7 @@ void view_carrinho(Texto *texto, const Carrinho *carrinho)
  * notas e moedas. Só aparecem as denominações usadas no troco (quantidade > 0). */
 void view_venda(Texto *texto, const Venda *venda)
 {
-    texto_formatar(texto, "{\"id\":%d,\"data\":%lld,\"forma\":", venda->id, (long long)venda->data);
+    texto_formatar(texto, "{\"demonstracao\":true,\"id\":%d,\"data\":%lld,\"forma\":", venda->id, (long long)venda->data);
     texto_anexar_json_string(texto, forma_pagamento_texto(venda->forma));
     texto_anexar(texto, ",\"itens\":[");
     /* Itens da venda: "venda->itens" é um vetor dinâmico (posição = índice). */
@@ -97,6 +97,25 @@ void view_venda(Texto *texto, const Venda *venda)
         primeiro = 0;
     }
     texto_anexar(texto, "]}");
+}
+
+/* Serializa máquina de pagamento recebida; não chama nenhum serviço externo. */
+void view_pagamento(Texto *texto, const Pagamento *pagamento)
+{
+    if (pagamento->estado == PAGAMENTO_NENHUM) {
+        texto_anexar(texto, "{\"pagamento\":null}");
+        return;
+    }
+    texto_anexar(texto, "{\"pagamento\":{\"forma\":");
+    texto_anexar_json_string(texto, forma_pagamento_texto(pagamento->forma));
+    texto_formatar(texto, ",\"estado\":\"%s\",\"total_centavos\":%d,\"tentativas\":%d",
+                   pagamento->estado == PAGAMENTO_PENDENTE ? "pendente" : "recusado",
+                   pagamento->total_centavos, pagamento->tentativas);
+    if (pagamento->forma == PAGAMENTO_PIX) {
+        /* Texto propositalmente inválido: não contém cobrança ou chave real. */
+        texto_anexar(texto, ",\"pix_copia_cola\":\"00020126...BIPDEMO\"");
+    }
+    texto_anexar(texto, "}}");
 }
 
 /* Escreve uma movimentação do estoque (cadastro, entrada, saída, venda ou
@@ -173,6 +192,8 @@ void view_erro(Resposta *resposta, Resultado resultado)
     case RES_CARRINHO_VAZIO: status = 409; codigo = "CARRINHO_VAZIO"; break;
     case RES_PAGAMENTO_INSUFICIENTE: status = 402; codigo = "PAGAMENTO_INSUFICIENTE"; break;
     case RES_ERRO_ARQUIVO: status = 500; codigo = "ERRO_ARQUIVO"; break;
+    case RES_PAGAMENTO_PENDENTE: status = 409; codigo = "PAGAMENTO_PENDENTE"; break;
+    case RES_SEM_PAGAMENTO_PENDENTE: status = 409; codigo = "SEM_PAGAMENTO_PENDENTE"; break;
     case RES_EAN_INVALIDO: status = 400; codigo = "EAN_INVALIDO"; break;
     case RES_SEM_MEMORIA: default: status = 500; codigo = "SEM_MEMORIA"; break;
     }

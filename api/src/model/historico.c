@@ -171,7 +171,7 @@ static Resultado carregar_movimentos(Historico *historico, FilaMovimentos *fila)
         long long id, tipo, data, quantidade;
         if (n == 1 && !linha[0]) continue;
         if (n != 7 || strcmp(c[0], "M") != 0 || !numero(c[1], 1, LLONG_MAX - 1, &id) ||
-            !numero(c[2], MOV_CADASTRO, MOV_ITEM_REMOVIDO, &tipo) ||
+            !numero(c[2], MOV_CADASTRO, MOV_PAGAMENTO_DESISTIDO, &tipo) ||
             !numero(c[3], 0, LLONG_MAX, &data) || (long long)(time_t)data != data ||
             !numero(c[4], 0, INT_MAX, &quantidade) ||
             strlen(c[5]) >= TAM_CODIGO || strlen(c[6]) >= TAM_NOME) {

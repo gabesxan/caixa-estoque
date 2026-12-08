@@ -59,7 +59,8 @@ def testar(binario):
             try:
                 processo, porta = iniciar(binario, estoque, vendas, log)
                 assert chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")[0] == 200
-                assert chamar(porta, "POST", "/api/carrinho/pagamento", "forma=pix")[0] == 201
+                assert chamar(porta, "POST", "/api/carrinho/pagamento", "forma=pix")[0] == 202
+                assert chamar(porta, "POST", "/api/pagamento/simular", "resultado=aprovado")[0] == 201
                 chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")
                 chamar(porta, "DELETE", "/api/carrinho/itens/7891000100103")
                 chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")

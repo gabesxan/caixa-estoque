@@ -26,6 +26,7 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
   })
 
   it('cadastra um produto pelo Dialog Radix e filtra por estoque baixo', async () => {
+    let aviso: string | undefined
     const catalogo: Produto[] = [
       {
         codigo: '7891',
@@ -60,7 +61,8 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
           valor_estoque_centavos: 12980,
           total_vendas: 1,
           faturamento_centavos: 1500,
-          gravacao_ok: true,
+          aviso,
+          gravacao_ok: !aviso,
           valor_estoque_custo_centavos: 0,
           produtos_sem_custo: 0,
         })
@@ -70,8 +72,14 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
         const lista = baixo ? catalogo.filter((p) => p.estoque_baixo) : catalogo
         return respostaJson({ produtos: lista, total: lista.length })
       }
+      if (url === '/api/produtos/7895/entrada' && metodo === 'POST') {
+        expect(init?.body).toBe('quantidade=1&custo_centavos=320')
+        aviso = 'Gravação pendente'
+        return respostaJson({ ...catalogo[catalogo.length - 1], aviso })
+      }
       if (url === '/api/produtos' && metodo === 'POST') {
         const params = new URLSearchParams(String(init?.body ?? ''))
+        expect(params.get('custo_centavos')).toBe('250')
         const novo: Produto = {
           codigo: params.get('codigo') ?? '',
           nome: params.get('nome') ?? '',
@@ -113,12 +121,22 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
     await user.click(screen.getByRole('button', { name: /Novo produto/i }))
     await user.type(screen.getByLabelText(/Código de barras/i), '7895')
     await user.type(screen.getByLabelText(/Nome do produto/i), 'Suco de uva 1L')
+    await user.type(screen.getByLabelText(/Custo unitário/i), '2,50')
     await user.type(screen.getByLabelText(/Preço/i), '8,50')
     await user.clear(screen.getByLabelText(/Quantidade inicial/i))
     await user.type(screen.getByLabelText(/Quantidade inicial/i), '12')
     await user.click(screen.getByRole('button', { name: /^Cadastrar$/i }))
 
     expect(await screen.findByText('Suco de uva 1L')).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Entrada de estoque para Suco de uva 1L' }),
+    )
+    await user.type(screen.getByLabelText(/Custo desta entrada/), '3,20')
+    await user.click(screen.getByRole('button', { name: 'Confirmar entrada' }))
+    expect(await screen.findByText(/Alteração feita na memória/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Dispensar aviso de gravação' }))
+    expect(screen.queryByText(/Alteração feita na memória/)).not.toBeInTheDocument()
 
     // Filtra apenas estoque baixo (baixo=1)
     await user.click(screen.getByRole('button', { name: /Só estoque baixo/i }))

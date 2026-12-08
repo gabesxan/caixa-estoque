@@ -12,6 +12,8 @@ Base de exemplo com 60 produtos de supermercado brasileiro, com códigos de barr
 
 > **Aviso:** **preços, quantidades e custos são fictícios** (plausíveis, em centavos). Não representam preço de mercado nem estoque real. O `custo_centavos` (6ª coluna) fica entre 60% e 74% do preço, só para mostrar a margem.
 
+> **+18 (C3):** a base demo não tem bebida alcoólica nem outro item +18, então nenhum produto está marcado. O arquivo segue com 6 colunas e carrega com `restrito_idade = 0`; ao primeiro salvamento a API grava a 7ª coluna (`0`).
+
 ## Números da verificação
 
 | Item | Quantidade |

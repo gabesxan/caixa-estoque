@@ -21,6 +21,7 @@
 | RES_ERRO_ARQUIVO           | 500  | ERRO_ARQUIVO             |
 | RES_PAGAMENTO_PENDENTE     | 409  | PAGAMENTO_PENDENTE       |
 | RES_SEM_PAGAMENTO_PENDENTE | 409  | SEM_PAGAMENTO_PENDENTE   |
+| RES_AGUARDANDO_ATENDENTE   | 409  | AGUARDANDO_ATENDENTE     |
 | RES_EAN_INVALIDO           | 400  | EAN_INVALIDO             |
 | rota inexistente           | 404  | ROTA_INEXISTENTE         |
 
@@ -34,13 +35,15 @@
 // margem_bp = (preço − custo) × 10000 / preço, em pontos-base (4250 = 42,50%); null sem custo.
 { "codigo": "7891000100103", "nome": "Água mineral 500ml", "preco_centavos": 250,
   "quantidade": 40, "estoque_minimo": 10, "estoque_baixo": false,
-  "custo_centavos": 155, "margem_bp": 3800 }
+  "custo_centavos": 155, "margem_bp": 3800, "restrito_idade": false }
 
 // Carrinho
 { "itens": [ { "codigo": "7891000100103", "nome": "Água mineral 500ml",
                "preco_centavos": 250, "quantidade": 2, "subtotal_centavos": 500,
-               "disponivel": 40 } ],
-  "total_centavos": 500, "total_unidades": 2 }
+               "disponivel": 40, "restrito_idade": false, "liberado": false } ],
+  "total_centavos": 500, "total_unidades": 2,
+  "pendente_atendente": false,                         // há item +18 ainda não liberado
+  "atendimento": null }                                // ou { "motivo": "ajuda"|"idade", "estado": "chamado" }
 
 // Venda
 { "id": 1, "data": 1765130000, "forma": "dinheiro",
@@ -50,7 +53,7 @@
 
 // Movimento
 { "tipo": "entrada", "codigo": "...", "nome": "...", "quantidade": 10, "data": 1765130000 }
-// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido" | "pagamento_recusado" | "pagamento_desistido"
+// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido" | "pagamento_recusado" | "pagamento_desistido" | "atendente_chamado" | "atendente_liberado"
 ```
 
 ## Rotas — Estoque
@@ -59,8 +62,8 @@
 |---|---|---|---|
 | GET | `/api/produtos` | query `busca=` (nome ou código, sem diferenciar maiúsculas) e/ou `baixo=1` | `{"produtos": [Produto], "total": n}` |
 | GET | `/api/produtos/:codigo` | — | `Produto` |
-| POST | `/api/produtos` | `codigo, nome, preco_centavos, quantidade, estoque_minimo`, opcional `custo_centavos` (omitido = 0) | 201 `Produto` |
-| PUT | `/api/produtos/:codigo` | `nome, preco_centavos, estoque_minimo`, opcional `custo_centavos` (omitido = não muda) | `Produto` |
+| POST | `/api/produtos` | `codigo, nome, preco_centavos, quantidade, estoque_minimo`, opcional `custo_centavos` (omitido = 0) e `restrito_idade=0\|1` (omitido = 0) | 201 `Produto` |
+| PUT | `/api/produtos/:codigo` | `nome, preco_centavos, estoque_minimo`, opcional `custo_centavos` e `restrito_idade=0\|1` (omitidos = não mudam) | `Produto` |
 | DELETE | `/api/produtos/:codigo` | — | `{"mensagem": "Produto removido"}` (409 EM_USO se está no carrinho) |
 | POST | `/api/produtos/:codigo/entrada` | `quantidade`, opcional `custo_centavos` do lote | `Produto` (custo vira média ponderada: `(qtd_atual×custo_atual + qtd_entrada×custo_entrada) / (qtd_atual + qtd_entrada)`, arredondada metade para cima; se o custo atual for 0 ou não houver estoque anterior, adota o custo da entrada; sem custo na entrada, o custo não muda) |
 | POST | `/api/produtos/:codigo/saida` | `quantidade` | `Produto` |
@@ -83,8 +86,12 @@
 | GET | `/api/pagamento` | — | `{"pagamento": Pagamento}` ou null |
 | POST | `/api/pagamento/simular` | `resultado=aprovado`\|`recusado` | aprovado: 201 `Venda`; recusado: 200 `{"pagamento": Pagamento}` |
 | DELETE | `/api/pagamento` | — | 200 `{"pagamento": null}`, preserva itens |
+| POST | `/api/atendente/chamar` | `motivo=ajuda`\|`idade` | 200 `Carrinho` |
+| POST | `/api/atendente/liberar` | — | 200 `Carrinho` (libera os +18 atuais e encerra o chamado) |
 
-Na C4, todo pagamento é de demonstração e toda `Venda` inclui `"demonstracao": true`, inclusive ao listar vendas recuperadas. Estados, trava e formato do pagamento seguem [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C4. O exemplo Pix é texto fixo inválido, sem cobrança real. C3 (+18/atendente) permanece para outra fatia.
+Na C4, todo pagamento é de demonstração e toda `Venda` inclui `"demonstracao": true`, inclusive ao listar vendas recuperadas. Estados, trava e formato do pagamento seguem [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C4. O exemplo Pix é texto fixo inválido, sem cobrança real.
+
+C3 — produto +18 e atendente (**simulação, sem login**; detalhes em [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C3): `restrito_idade` é do produto (7ª coluna do CSV; arquivos de 5/6 colunas carregam com 0) e `liberado` é de cada item do carrinho, nunca do produto, para a liberação não passar ao próximo cliente. Pagar em dinheiro, ou pedir cartão/Pix, com item +18 não liberado → 409 `AGUARDANDO_ATENDENTE`. Item +18 novo entra `liberado=false`, mesmo depois de uma liberação; somar unidades a um item já liberado mantém a liberação. Itens livres sempre têm `liberado=false`. Chamar/liberar não mexem nos itens, por isso funcionam com pagamento pendente. Cancelar a compra ou concluir a venda encerra o chamado. Eventos: `atendente_chamado` (quantidade 0, sem código/nome; o motivo não vai ao log) e `atendente_liberado` (quantidade = unidades +18 liberadas naquela chamada).
 
 Regras: o caixa tem **um carrinho só** (um totem). Um item não pode passar do estoque disponível. O estoque só baixa no pagamento.
 

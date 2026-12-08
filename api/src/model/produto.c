@@ -78,6 +78,7 @@ Produto *produto_criar(const char *codigo, const char *nome,
     novo->quantidade = quantidade;
     novo->estoque_minimo = estoque_minimo;
     novo->custo_centavos = 0; /* sem custo informado: não inventamos o valor. */
+    novo->restrito_idade = 0; /* livre até alguém marcar como +18. */
     novo->proximo = NULL; /* O nó ainda não pertence a nenhuma lista. */
     return novo;
 }
@@ -114,6 +115,18 @@ Resultado produto_definir_custo(Produto *produto, int custo_centavos)
         return RES_INVALIDO;
     }
     produto->custo_centavos = custo_centavos;
+    return RES_OK;
+}
+
+/* Marca o produto recebido como +18 (1) ou livre (0).
+ * Parâmetros: o produto (nó do estoque) e o valor 0 ou 1.
+ * Retorno: RES_OK, ou RES_INVALIDO sem alterar nada se o valor não for 0/1. */
+Resultado produto_definir_restrito_idade(Produto *produto, int restrito_idade)
+{
+    if (produto == NULL || (restrito_idade != 0 && restrito_idade != 1)) {
+        return RES_INVALIDO;
+    }
+    produto->restrito_idade = restrito_idade;
     return RES_OK;
 }
 

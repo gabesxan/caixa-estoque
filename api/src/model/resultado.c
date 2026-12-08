@@ -18,6 +18,7 @@ const char *resultado_mensagem(Resultado resultado)
     case RES_EAN_INVALIDO: return "Código de barras inválido (dígito verificador não confere)";
     case RES_PAGAMENTO_PENDENTE: return "Tem um pagamento em andamento";
     case RES_SEM_PAGAMENTO_PENDENTE: return "Não há pagamento pendente";
+    case RES_AGUARDANDO_ATENDENTE: return "Tem item +18 no cupom — chame o atendente";
     default: return "Resultado desconhecido";
     }
 }

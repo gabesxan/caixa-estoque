@@ -129,6 +129,8 @@ export type TipoMovimento =
   | 'item_removido'
   | 'pagamento_recusado'
   | 'pagamento_desistido'
+  | 'atendente_chamado'
+  | 'atendente_liberado'
 
 export interface Movimento {
   tipo: TipoMovimento

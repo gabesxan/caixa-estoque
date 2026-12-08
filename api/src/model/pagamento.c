@@ -24,6 +24,8 @@ Resultado pagamento_solicitar(Pagamento *pagamento, const Carrinho *carrinho, Fo
     if ((pagamento->estado != PAGAMENTO_NENHUM && pagamento->estado != PAGAMENTO_RECUSADO) ||
         (forma != PAGAMENTO_CARTAO && forma != PAGAMENTO_PIX) || pagamento->tentativas == INT_MAX) return RES_INVALIDO;
     if (carrinho_vazio(carrinho)) return RES_CARRINHO_VAZIO;
+    /* Nem começa a cobrar no cartão/pix se ainda falta conferir a idade. */
+    if (carrinho_pendente_atendente(carrinho)) return RES_AGUARDANDO_ATENDENTE;
     long long total = 0;
     for (const ItemCarrinho *item = carrinho->inicio; item != NULL; item = item->proximo) {
         if (item->quantidade > item->produto->quantidade) return RES_SEM_ESTOQUE;

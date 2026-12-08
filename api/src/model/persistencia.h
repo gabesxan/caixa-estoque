@@ -2,14 +2,16 @@
  * persistencia.h — MODEL: grava e lê o estoque em arquivo CSV.
  *
  * Formato (separador ';', uma linha por produto, com cabeçalho):
- *   codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos
- *   7891000100103;Água mineral 500ml;250;40;10;160
+ *   codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos;restrito_idade
+ *   7891000100103;Água mineral 500ml;250;40;10;160;0
  *
- * Arquivos ANTIGOS com 5 colunas (sem custo) continuam sendo lidos: o custo
- * fica 0 ("não informado"). A gravação sempre usa as 6 colunas.
+ * restrito_idade: 1 = produto +18 (pede atendente no caixa), 0 = livre.
+ * Arquivos ANTIGOS continuam sendo lidos: com 6 colunas o restrito fica 0;
+ * com 5 colunas o custo também fica 0 ("não informado"). A gravação sempre
+ * usa as 7 colunas.
  *
- * Vendas, carrinho e movimentações ficam só na memória (somem ao
- * reiniciar a API) para manter o projeto pequeno.
+ * Este arquivo guarda só o estoque. Vendas e eventos têm arquivos próprios
+ * (model/historico.h); o carrinho e o chamado de atendente ficam só na memória.
  */
 #ifndef PERSISTENCIA_H
 #define PERSISTENCIA_H

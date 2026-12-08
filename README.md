@@ -54,8 +54,8 @@ A mesma lógica em C também roda como API HTTP, e a interface do totem e do ger
 
 | Documento | O que explica |
 |---|---|
-| [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md) | Cada estrutura de dados, onde está no código, por que foi usada e o custo das operações, com diagramas; a seção 13 é o mapa de todos os ponteiros usados |
-| [docs/fluxogramas.md](docs/fluxogramas.md) | Arquitetura MVC, requisição, totem, finalização da compra, estoque, ciclo de memória, pagamento com estados, +18 e atendente, inventário e gravação em disco |
+| [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md) | Cada estrutura de dados, onde está no código, por que foi usada e o custo das operações, com diagramas (incluindo fila de clientes, carrinho por posição e mapa de ponteiros na seção 13) |
+| [docs/fluxogramas.md](docs/fluxogramas.md) | Arquitetura MVC, requisição, totem, finalização da compra, estoque, ciclo de memória, pagamento com estados, +18 e atendente, inventário, gravação em disco, fila de clientes, carrinho por posição, demo no terminal e caminhos dos ponteiros |
 | [docs/contrato-api.md](docs/contrato-api.md) | Rotas da primeira versão, formatos de entrada e saída e códigos de erro |
 | [docs/contrato-api-v2-caixa.md](docs/contrato-api-v2-caixa.md) | Rotas novas do caixa: pagamento com estados e atendente/+18 |
 | [docs/contrato-api-v3-estoque.md](docs/contrato-api-v3-estoque.md) | Rotas novas do estoque: saída com motivo e inventário |
@@ -117,16 +117,23 @@ npm run lint && npm run typecheck && npm run build
 ```text
 api/
 ├── Makefile
-├── data/produtos.csv            # estoque de exemplo (13 produtos)
+├── data/
+│   ├── produtos.csv             # estoque de exemplo (13 produtos)
+│   └── produtos-demo.csv        # base de demonstração (65 produtos reais)
 ├── src/
-│   ├── main.c                   # inicia o Contexto, carrega o CSV, roda o servidor
+│   ├── main.c                   # inicia o Contexto, carrega o CSV, roda o servidor HTTP
+│   ├── main_cli.c               # demonstração interativa no terminal (Modalidade 1)
 │   ├── model/                   # MODEL: regras e estruturas de dados (não sabe que existe HTTP)
-│   │   ├── produto.{h,c}        #   lista encadeada ordenada (estoque) + filtros
-│   │   ├── carrinho.{h,c}       #   lista de itens que APONTAM para produtos do estoque
+│   │   ├── produto.{h,c}        #   lista encadeada ordenada (estoque) + EAN + custo médio + filtros
+│   │   ├── carrinho.{h,c}       #   lista de itens que APONTAM para produtos + inserir/remover por posição
+│   │   ├── fila_clientes.{h,c}  #   fila FIFO dinâmica de clientes (inicio e fim em O(1))
 │   │   ├── venda.{h,c}          #   venda com vetor dinâmico + pilha de vendas + troco guloso
 │   │   ├── movimentacao.{h,c}   #   fila circular das últimas 50 movimentações
 │   │   ├── caixa.{h,c}          #   finalizar compra (sem baixa parcial)
-│   │   ├── persistencia.{h,c}   #   ler e gravar o CSV
+│   │   ├── pagamento.{h,c}      #   máquina de estados de cartão e Pix (simulação)
+│   │   ├── inventario.{h,c}     #   vetor de ponteiros: valida tudo, depois aplica
+│   │   ├── historico.{h,c}      #   append de vendas/movimentos + vetor de pendências
+│   │   ├── persistencia.{h,c}   #   ler e gravar o CSV de estoque
 │   │   └── resultado.{h,c}      #   códigos de retorno (C não tem exceções)
 │   ├── view/                    # VIEW: transforma dados em JSON
 │   │   ├── texto.{h,c}          #   texto que cresce com realloc
@@ -134,7 +141,10 @@ api/
 │   ├── controller/              # CONTROLLER: requisição -> model -> view
 │   │   ├── contexto.{h,c}       #   estado da aplicação passado por ponteiro
 │   │   ├── controller_caixa.{h,c}
-│   │   └── controller_estoque.{h,c}
+│   │   ├── controller_estoque.{h,c}
+│   │   ├── controller_pagamento.{h,c}
+│   │   ├── controller_atendente.{h,c}
+│   │   └── controller_inventario.{h,c}
 │   └── http/                    # transporte (fora do MVC)
 │       ├── servidor.{h,c}       #   sockets POSIX
 │       ├── roteador.{h,c}       #   tabela de rotas com ponteiro para função

@@ -131,6 +131,7 @@ export type TipoMovimento =
   | 'pagamento_desistido'
   | 'atendente_chamado'
   | 'atendente_liberado'
+  | 'inventario'
 
 export interface Movimento {
   tipo: TipoMovimento
@@ -138,6 +139,12 @@ export interface Movimento {
   nome: string
   quantidade: number
   data: number
+  /** E1/E2: null quando o tipo não tem motivo ou não houve observação. */
+  motivo?: string | null
+  observacao?: string | null
+  /** Só no tipo "inventario"; null nos demais. */
+  saldo_anterior?: number | null
+  saldo_novo?: number | null
 }
 
 export interface RespostaMovimentacoes extends AvisoGravacao {

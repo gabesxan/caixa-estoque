@@ -47,6 +47,9 @@ function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
       return 'notifications_active'
     case 'atendente_liberado':
       return 'verified_user'
+    // Ajuste de inventário (E1).
+    case 'inventario':
+      return 'inventory_2'
     case 'cancelamento':
       return 'close'
     case 'item_removido':

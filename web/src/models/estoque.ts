@@ -177,6 +177,8 @@ export function descreverTipoMovimento(tipo: TipoMovimento): {
       return { rotulo: 'Atendente chamado', variante: 'neutro' }
     case 'atendente_liberado':
       return { rotulo: 'Liberação +18 pelo atendente', variante: 'neutro' }
+    case 'inventario':
+      return { rotulo: 'Ajuste de inventário', variante: 'alerta' }
     case 'cancelamento':
       return { rotulo: 'Compra cancelada', variante: 'neutro' }
     case 'item_removido':

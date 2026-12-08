@@ -16,6 +16,8 @@ const char *resultado_mensagem(Resultado resultado)
     case RES_PAGAMENTO_INSUFICIENTE: return "Pagamento insuficiente";
     case RES_ERRO_ARQUIVO: return "Erro ao acessar arquivo";
     case RES_EAN_INVALIDO: return "Código de barras inválido (dígito verificador não confere)";
+    case RES_PAGAMENTO_PENDENTE: return "Tem um pagamento em andamento";
+    case RES_SEM_PAGAMENTO_PENDENTE: return "Não há pagamento pendente";
     default: return "Resultado desconhecido";
     }
 }

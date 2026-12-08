@@ -142,6 +142,10 @@ export function descreverTipoMovimento(tipo: TipoMovimento): {
       return { rotulo: 'Saída', variante: 'alerta' }
     case 'venda':
       return { rotulo: 'Venda', variante: 'positivo' }
+    case 'pagamento_recusado':
+      return { rotulo: 'Pagamento recusado', variante: 'neutro' }
+    case 'pagamento_desistido':
+      return { rotulo: 'Pagamento desistido', variante: 'neutro' }
     case 'cancelamento':
       return { rotulo: 'Compra cancelada', variante: 'neutro' }
     case 'item_removido':

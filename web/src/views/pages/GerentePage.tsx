@@ -37,6 +37,10 @@ function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
     case 'remocao':
       return 'delete'
     // Tipos registrados pelo histórico de eventos do caixa (C2).
+    case 'pagamento_recusado':
+      return 'error'
+    case 'pagamento_desistido':
+      return 'close'
     case 'cancelamento':
       return 'close'
     case 'item_removido':

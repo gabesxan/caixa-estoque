@@ -98,4 +98,15 @@ describe('models/estoque', () => {
       variante: 'neutro',
     })
   })
+
+  it('descreve eventos da simulação de pagamento', () => {
+    expect(descreverTipoMovimento('pagamento_recusado')).toEqual({
+      rotulo: 'Pagamento recusado',
+      variante: 'neutro',
+    })
+    expect(descreverTipoMovimento('pagamento_desistido')).toEqual({
+      rotulo: 'Pagamento desistido',
+      variante: 'neutro',
+    })
+  })
 })

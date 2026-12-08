@@ -26,27 +26,33 @@ typedef struct {
     int erro;           /* 1 se alguma operação falhou por falta de memória */
 } Texto;
 
-/* Começa vazio. Não aloca nada ainda: dados fica NULL até o primeiro uso. */
+/* Começa vazio (dados = NULL, tamanho = 0, capacidade = 0, erro = 0).
+ * Não aloca memória ainda. Parâmetro: t (memória do chamador). Custo O(1). */
 void texto_iniciar(Texto *t);
 
-/* Anexa a string "s" no final. Devolve 0 se deu certo, -1 se faltou
- * memória (e marca t->erro = 1). */
+/* Anexa a string "s" no final, crescendo o bloco com realloc se precisar.
+ * Posse: "t" é dono do buffer t->dados. Custo amortizado O(len(s)).
+ * Retorno: 0 se deu certo, -1 se faltou memória (e marca t->erro = 1). */
 int texto_anexar(Texto *t, const char *s);
 
 /* Anexa usando um formato no estilo printf, por exemplo
- * texto_formatar(&t, "%d", 42). Devolve 0 ou -1 como texto_anexar. */
+ * texto_formatar(&t, "%d", 42). Cresce o buffer com realloc se precisar.
+ * Retorno: 0 se deu certo, -1 em erro de formato ou memória (t->erro = 1). */
 int texto_formatar(Texto *t, const char *formato, ...);
 
 /* Anexa "s" entre aspas, já escapado para JSON: aspas, barra invertida,
  * quebra de linha, tab e outros caracteres de controle viram sequências
- * de escape. Bytes UTF-8 (acentos) passam iguais. Devolve 0 ou -1. */
+ * de escape. Bytes UTF-8 (acentos) passam iguais.
+ * Retorno: 0 se deu certo, -1 se faltou memória (e marca t->erro = 1). */
 int texto_anexar_json_string(Texto *t, const char *s);
 
-/* Devolve o texto montado. Nunca devolve NULL: se estiver vazio,
- * devolve "". */
+/* Devolve ponteiro emprestado para o texto montado (ou literal "" se vazio).
+ * Nunca devolve NULL; o ponteiro fica inválido após novo anexar ou liberar.
+ * Custo O(1). */
 const char *texto_conteudo(const Texto *t);
 
-/* Libera o bloco de memória e zera o buffer (pode ser reusado depois). */
+/* Libera o bloco t->dados com free e zera o buffer (pode ser reusado depois).
+ * Parâmetro: t. Sem retorno. Custo O(1). */
 void texto_liberar(Texto *t);
 
 #endif /* TEXTO_H */

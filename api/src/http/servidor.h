@@ -21,10 +21,17 @@ typedef struct {
 } Resposta;
 
 struct Contexto;
-/* Inicializa uma resposta vazia com status 200; sem retorno. */
+/* Inicializa uma resposta vazia com status 200 e corpo vazio.
+ * Parâmetro: resposta (memória do chamador). Sem retorno. */
 void resposta_iniciar(Resposta *resposta);
-/* Analisa bytes; retorna 0 (incompleta), 200, 400 ou 413. esperado recebe tamanho. */
+
+/* Analisa "tamanho" bytes recebidos do socket e preenche "*requisicao" quando
+ * completa. "*esperado" (saída) recebe o tamanho total esperado do pedido.
+ * Retorno: 0 (faltam bytes), 200 (completa), 400 (mal formada) ou 413 (grande demais). */
 int servidor_interpretar(const char *bytes, size_t tamanho, Requisicao *requisicao, size_t *esperado);
-/* Atende em loopback até sinal; retorna 0 se encerrou normalmente, -1 em erro. */
+
+/* Sobe o servidor HTTP em 127.0.0.1 na "porta" e atende uma requisição por vez
+ * até receber SIGINT/SIGTERM. Não libera "contexto" (posse de main).
+ * Retorno: 0 se encerrou normalmente, -1 em erro de socket/bind/listen/poll. */
 int servidor_rodar(struct Contexto *contexto, int porta);
 #endif

@@ -18,12 +18,17 @@
 
 #include "produto.h"
 
-/* Lê o arquivo e insere os produtos válidos na lista (linhas inválidas
- * são ignoradas com aviso em stderr). RES_ERRO_ARQUIVO se não abrir. */
+/* Lê o arquivo CSV e insere os produtos válidos na lista "estoque" (linhas
+ * inválidas ou duplicadas são ignoradas com aviso em stderr).
+ * Posse: cada Produto alocado e inserido passa a pertencer a "estoque".
+ * Parâmetros: estoque e caminho do CSV.
+ * Retorno: RES_OK, RES_ERRO_ARQUIVO (não abriu ou erro de leitura) ou RES_SEM_MEMORIA. */
 Resultado persistencia_carregar(Estoque *estoque, const char *caminho);
 
-/* Grava num arquivo temporário e depois renomeia por cima do original,
- * para nunca deixar o arquivo pela metade se o programa cair. */
+/* Grava todo o estoque (7 colunas) em "<caminho>.tmp" e renomeia por cima
+ * do original, para nunca deixar o arquivo pela metade se o programa cair.
+ * Parâmetros: estoque (somente leitura) e caminho de destino.
+ * Retorno: RES_OK ou RES_ERRO_ARQUIVO (apaga o .tmp em caso de falha). */
 Resultado persistencia_salvar(const Estoque *estoque, const char *caminho);
 
 #endif /* PERSISTENCIA_H */

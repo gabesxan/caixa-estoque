@@ -50,7 +50,7 @@ typedef struct {
 } FilaClientes;
 
 /* Cria/inicializa a fila vazia: inicio e fim NULL, tamanho 0, senha 1.
- * Parâmetro: fila a iniciar (memória do chamador). Sem retorno. */
+ * Parâmetro: fila a iniciar (memória do chamador). Sem retorno. Custo O(1). */
 void fila_clientes_iniciar(FilaClientes *fila);
 
 /* ENQUEUE: aloca um Cliente com malloc e o coloca no FIM da fila, com a
@@ -70,11 +70,12 @@ Resultado fila_clientes_entrar(FilaClientes *fila, const char *nome,
  *   cliente_liberar quando terminar o atendimento. */
 Cliente *fila_clientes_chamar(FilaClientes *fila);
 
-/* FRONT (consulta): mostra quem é o próximo, SEM remover. O(1).
- * Parâmetro: fila. Retorno: o primeiro cliente ou NULL se vazia. */
+/* FRONT (consulta): mostra quem é o próximo, SEM remover. Custo O(1).
+ * Parâmetro: fila. Retorno: ponteiro emprestado para o primeiro cliente
+ * (a fila continua dona) ou NULL se vazia. */
 const Cliente *fila_clientes_proximo(const FilaClientes *fila);
 
-/* Verifica se a fila está vazia.
+/* Verifica se a fila está vazia. Custo O(1).
  * Parâmetro: fila. Retorno: 1 se vazia, 0 se há alguém esperando. */
 int fila_clientes_vazia(const FilaClientes *fila);
 
@@ -83,11 +84,13 @@ int fila_clientes_vazia(const FilaClientes *fila);
 int fila_clientes_tamanho(const FilaClientes *fila);
 
 /* Libera UM cliente que já saiu da fila: primeiro os itens do carrinho
- * dele, depois o próprio nó. Aceita NULL (não faz nada). Sem retorno. */
+ * dele, depois o próprio nó. Aceita NULL (não faz nada). Sem retorno.
+ * Custo O(k), onde k é o número de itens no carrinho do cliente. */
 void cliente_liberar(Cliente *cliente);
 
 /* Libera TODOS os clientes que ainda estão na fila (e os carrinhos deles)
- * e deixa a fila vazia, pronta para uso. A senha não volta a 1. */
+ * e deixa a fila vazia, pronta para uso. A senha não volta a 1.
+ * Parâmetro: fila. Sem retorno. Custo O(n + m) (clientes + itens). */
 void fila_clientes_liberar(FilaClientes *fila);
 
 #endif /* FILA_CLIENTES_H */

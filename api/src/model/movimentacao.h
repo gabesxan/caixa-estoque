@@ -75,31 +75,43 @@ typedef struct {
     int quantidade;   /* quantas posições estão ocupadas     */
 } FilaMovimentos;
 
+/* Inicializa a fila circular vazia (inicio = 0, quantidade = 0).
+ * Parâmetro: fila (memória do chamador; sem alocação dinâmica).
+ * Sem retorno. Custo O(1). */
 void fila_iniciar(FilaMovimentos *fila);
 
 /* Monta um movimento com código/nome do produto (ou vazios se NULL),
  * sem motivo, sem observação e saldos 0. Devolve a struct por VALOR:
- * é uma cópia, então quem chama pode completar os campos à vontade. */
+ * é uma cópia, então quem chama pode completar os campos à vontade. Custo O(1). */
 Movimento movimento_criar(TipoMovimento tipo, const Produto *produto,
                           int quantidade, time_t data);
 
-/* Enfileira cópia pronta, preservando a data recuperada do disco. */
+/* Enfileira uma cópia de "*movimento" no vetor fixo, preservando a data
+ * recuperada do disco. Se a fila estiver cheia, sobrescreve a mais antiga
+ * e avança "inicio". Sem alocação nem retorno. Custo O(1). */
 void fila_adicionar(FilaMovimentos *fila, const Movimento *movimento);
 
-/* Enfileira no fim; se a fila estiver cheia, descarta a mais antiga. */
+/* Monta o movimento com data atual (time(NULL)) e enfileira no fim;
+ * se a fila estiver cheia, descarta a mais antiga. Sem retorno. Custo O(1). */
 void fila_registrar(FilaMovimentos *fila, TipoMovimento tipo,
                     const Produto *produto, int quantidade);
 
-/* Devolve a i-ésima movimentação, contando da MAIS RECENTE (i = 0).
- * NULL se i estiver fora do intervalo. */
+/* Devolve ponteiro emprestado para a i-ésima movimentação, contando da
+ * MAIS RECENTE (i = 0) até quantidade - 1. A fila continua dona do vetor.
+ * Retorno: const Movimento * ou NULL se i estiver fora do intervalo. Custo O(1). */
 const Movimento *fila_obter_recente(const FilaMovimentos *fila, int i);
 
+/* Converte TipoMovimento em texto literal estático ("cadastro", "venda"...
+ * ou "desconhecido" se fora do enum). Não liberar o ponteiro. Custo O(1). */
 const char *tipo_movimento_texto(TipoMovimento tipo);
 
-/* Texto do motivo ("avaria", "erro_contagem"...); NULL para MOTIVO_NENHUM. */
+/* Texto literal estático do motivo ("avaria", "erro_contagem"...); NULL
+ * para MOTIVO_NENHUM ou valor fora do enum. Não liberar. Custo O(1). */
 const char *motivo_texto(MotivoMovimento motivo);
 
-/* Converte texto em motivo. Desconhecido: RES_INVALIDO e *motivo não muda. */
+/* Converte texto em MotivoMovimento.
+ * Parâmetros: texto (não NULL) e motivo (saída, não NULL).
+ * Retorno: RES_OK ou RES_INVALIDO (desconhecido; *motivo não muda). */
 Resultado motivo_de_texto(const char *texto, MotivoMovimento *motivo);
 
 /* 1 se o motivo é aceito na saída manual: avaria, vencimento, uso_interno, outro. */

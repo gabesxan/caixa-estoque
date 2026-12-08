@@ -69,42 +69,57 @@ int ean_digito_verificador(const char *digitos, size_t n);
  *   - Só dígitos com 8 ou 13 caracteres: é EAN, e o dígito verificador TEM de bater.
  *   - Qualquer outro código (letras, outro tamanho, 12 ou 14 dígitos) é código
  *     interno da loja e é aceito como hoje.
- * Devolve RES_OK ou RES_EAN_INVALIDO. */
+ * Parâmetro: codigo.
+ * Retorno: RES_OK, RES_INVALIDO (se codigo == NULL) ou RES_EAN_INVALIDO. */
 Resultado codigo_conferir_ean(const char *codigo);
 
-/* Confere as regras dos campos. Devolve RES_OK, RES_INVALIDO ou RES_EAN_INVALIDO. */
+/* Confere as regras de todos os campos de um produto:
+ *   - codigo: 1 a TAM_CODIGO-1 bytes, só letras/dígitos ASCII e EAN válido;
+ *   - nome: 1 a TAM_NOME-1 bytes, sem ';', '\n' nem '\r';
+ *   - preco_centavos: 1 a PRECO_MAXIMO;
+ *   - quantidade e estoque_minimo: 0 a QUANTIDADE_MAXIMA.
+ * Retorno: RES_OK, RES_INVALIDO ou RES_EAN_INVALIDO. */
 Resultado produto_validar(const char *codigo, const char *nome,
                           int preco_centavos, int quantidade,
                           int estoque_minimo);
 
-/* Aloca um novo nó com malloc. Devolve NULL se faltar memória.
- * Não valida: chame produto_validar antes. */
+/* Aloca um novo nó Produto com malloc, iniciando custo_centavos = 0,
+ * restrito_idade = 0 e proximo = NULL. Não valida: chame produto_validar antes.
+ * Retorno: endereço do nó alocado ou NULL se faltar memória.
+ * Posse: quem chamou é dono até entregar o nó a estoque_inserir ou chamar free. */
 Produto *produto_criar(const char *codigo, const char *nome,
                        int preco_centavos, int quantidade,
                        int estoque_minimo);
 
-/* Altera nome, preço e mínimo (o código e a quantidade não mudam aqui). */
+/* Altera nome, preço e estoque mínimo (código e quantidade não mudam aqui).
+ * Parâmetros: produto e novos valores (mesmos limites de produto_validar).
+ * Retorno: RES_OK ou RES_INVALIDO (neste caso o produto não muda). */
 Resultado produto_atualizar(Produto *produto, const char *nome,
                             int preco_centavos, int estoque_minimo);
 
 /* Confere um custo: 0 (não informado) ou de 1 até PRECO_MAXIMO.
- * Devolve RES_OK ou RES_INVALIDO. */
+ * Retorno: RES_OK ou RES_INVALIDO. */
 Resultado produto_validar_custo(int custo_centavos);
 
-/* Define o custo de compra do produto (usado no cadastro e na edição). */
+/* Define o custo de compra do produto (usado no cadastro e na edição).
+ * Parâmetros: produto e custo_centavos (0 a PRECO_MAXIMO).
+ * Retorno: RES_OK ou RES_INVALIDO (produto NULL ou custo fora da faixa). */
 Resultado produto_definir_custo(Produto *produto, int custo_centavos);
 
-/* Marca (1) ou desmarca (0) o produto como +18. Qualquer outro valor é
- * RES_INVALIDO e o produto não muda. Devolve RES_OK ou RES_INVALIDO. */
+/* Marca (1) ou desmarca (0) o produto como +18. Qualquer outro valor (ou
+ * produto NULL) devolve RES_INVALIDO e o produto não muda.
+ * Retorno: RES_OK ou RES_INVALIDO. */
 Resultado produto_definir_restrito_idade(Produto *produto, int restrito_idade);
 
 /* Entrada de mercadoria: soma "quantidade" (> 0) ao estoque.
- * O custo NÃO muda aqui: é a função de entrada sem informação de custo. */
+ * O custo NÃO muda aqui: é a função de entrada sem informação de custo.
+ * Retorno: RES_OK ou RES_INVALIDO (produto NULL, <= 0 ou passa de QUANTIDADE_MAXIMA). */
 Resultado produto_entrada(Produto *produto, int quantidade);
 
-/* Entrada COM custo da compra. Soma a quantidade e recalcula o custo médio
- * com custo_medio_ponderado. "custo_entrada" = 0 significa "não informado":
- * nesse caso o custo médio fica como estava. */
+/* Entrada COM custo da compra. Soma "quantidade" (> 0) e recalcula o custo
+ * médio com custo_medio_ponderado. "custo_entrada" = 0 significa "não
+ * informado": nesse caso o custo médio fica como estava.
+ * Retorno: RES_OK ou RES_INVALIDO (nada muda em caso de erro). */
 Resultado produto_entrada_com_custo(Produto *produto, int quantidade, int custo_entrada);
 
 /* Custo médio ponderado móvel depois de uma entrada.
@@ -120,45 +135,67 @@ int custo_medio_ponderado(int quantidade_anterior, int custo_anterior,
                           int quantidade_entrada, int custo_entrada);
 
 /* Saída (venda, perda, avaria): subtrai "quantidade" (> 0).
- * Devolve RES_SEM_ESTOQUE se não houver unidades suficientes. */
+ * Retorno: RES_OK, RES_INVALIDO (produto NULL ou quantidade <= 0) ou
+ *   RES_SEM_ESTOQUE (unidades insuficientes; produto não muda). */
 Resultado produto_saida(Produto *produto, int quantidade);
 
-/* 1 se a quantidade está menor ou igual ao estoque mínimo. */
+/* Verifica se o produto está em alerta de estoque baixo. Custo O(1).
+ * Parâmetro: produto. Retorno: 1 se quantidade <= estoque_minimo, 0 senão. */
 int produto_estoque_baixo(const Produto *produto);
 
-/* Filtros prontos para usar como FiltroProduto. */
+/* FiltroProduto que aceita todos os produtos (ignora parâmetros). Retorno: 1. */
 int filtro_todos(const Produto *produto, const void *contexto);
+
+/* FiltroProduto de busca textual (sem diferenciar maiúsculas/minúsculas ASCII).
+ * Parâmetro texto_busca: const char * (NULL ou "" aceita tudo).
+ * Retorno: 1 se nome ou código contiver o trecho, 0 caso contrário. */
 int filtro_busca(const Produto *produto, const void *texto_busca);
+
+/* FiltroProduto que aceita apenas produtos com estoque baixo (ignora contexto).
+ * Retorno: 1 se quantidade <= estoque_minimo, 0 caso contrário. */
 int filtro_estoque_baixo(const Produto *produto, const void *contexto);
 
 /* ---- Operações da lista ------------------------------------------ */
 
+/* Inicializa o estoque vazio (inicio = NULL, tamanho = 0).
+ * Parâmetro: estoque (memória do chamador). Sem retorno. Custo O(1). */
 void estoque_iniciar(Estoque *estoque);
 
-/* Insere mantendo a ordem por código. RES_DUPLICADO se o código existe
- * (nesse caso o nó NÃO é inserido e quem chamou continua dono dele). */
+/* Insere "novo" mantendo a lista ordenada por código (strcmp). Custo O(n).
+ * Posse: em RES_OK a lista assume posse do nó; em erro o chamador continua
+ * dono dele e precisa liberá-lo.
+ * Retorno: RES_OK, RES_INVALIDO (estoque ou novo NULL) ou RES_DUPLICADO. */
 Resultado estoque_inserir(Estoque *estoque, Produto *novo);
 
-/* Busca linear; para cedo porque a lista é ordenada. NULL se não achar. */
+/* Busca linear por código; para cedo porque a lista é ordenada. Custo O(n).
+ * Parâmetros: estoque e código.
+ * Retorno: ponteiro emprestado para o produto (a lista continua dona) ou NULL. */
 Produto *estoque_buscar(const Estoque *estoque, const char *codigo);
 
-/* Desliga o nó da lista e libera a memória dele. */
+/* Desliga o nó do código recebido e libera a memória dele com free. Custo O(n).
+ * ATENÇÃO: confira antes que nenhum carrinho aponta para o produto.
+ * Retorno: RES_OK ou RES_NAO_ENCONTRADO. */
 Resultado estoque_remover(Estoque *estoque, const char *codigo);
 
-/* Soma de PREÇO DE VENDA x quantidade de todos os produtos, em centavos. */
+/* Soma de PREÇO DE VENDA x quantidade de todos os produtos, em centavos.
+ * Parâmetro: estoque. Retorno: valor total em long long. Custo O(n). */
 long long estoque_valor_total(const Estoque *estoque);
 
 /* Soma de CUSTO x quantidade, só dos produtos com custo informado (custo > 0).
- * Produtos sem custo não entram: não inventamos o valor. */
+ * Produtos sem custo não entram: não inventamos o valor.
+ * Parâmetro: estoque. Retorno: valor em centavos (long long). Custo O(n). */
 long long estoque_valor_custo(const Estoque *estoque);
 
-/* Quantos produtos estão sem custo informado (custo_centavos == 0). */
+/* Conta quantos produtos estão sem custo informado (custo_centavos == 0).
+ * Parâmetro: estoque. Retorno: contagem (>= 0). Custo O(n). */
 int estoque_contar_sem_custo(const Estoque *estoque);
 
-/* Conta produtos com estoque baixo. */
+/* Conta produtos com estoque baixo (quantidade <= estoque_minimo).
+ * Parâmetro: estoque. Retorno: contagem (>= 0). Custo O(n). */
 int estoque_contar_baixo(const Estoque *estoque);
 
-/* Libera todos os nós e deixa a lista vazia. */
+/* Libera todos os nós da lista com free e a deixa vazia.
+ * Parâmetro: estoque. Sem retorno. Custo O(n). */
 void estoque_liberar(Estoque *estoque);
 
 #endif /* PRODUTO_H */

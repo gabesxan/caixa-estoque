@@ -39,24 +39,31 @@ typedef struct {
     int quantidade;        /* quantos itens o vetor tem                */
 } Inventario;
 
-/* Passo 1. Lê "codigo:contagem,..." (1 a 100 itens, contagem de 0 a
- * QUANTIDADE_MAXIMA, sem código repetido) e preenche "inventario".
+/* Passo 1. Lê "codigo:contagem,..." (1 a INVENTARIO_MAXIMO_ITENS itens,
+ * contagem de 0 a QUANTIDADE_MAXIMA, sem código repetido) e aloca o vetor
+ * dinamico "inventario->itens" com malloc.
+ * Posse: em RES_OK, "inventario" é dono do vetor (libere com inventario_liberar);
+ *   cada item guarda um ponteiro emprestado para o Produto do estoque.
  * Retorno: RES_OK; RES_INVALIDO (formato, limite, repetido);
- * RES_NAO_ENCONTRADO (código que não existe); RES_SEM_MEMORIA.
+ *   RES_NAO_ENCONTRADO (código que não existe); RES_SEM_MEMORIA.
  * Em erro, inventario fica vazio (itens = NULL) e NADA no estoque muda. */
 Resultado inventario_preparar(Inventario *inventario, Estoque *estoque,
                               const char *contagens);
 
-/* Diferença COM SINAL do item: contagem - saldo_anterior. */
+/* Diferença COM SINAL do item: contagem - saldo_anterior (negativa = faltou).
+ * Parâmetro: item. Retorno: diferença em unidades. Custo O(1). */
 int inventario_diferenca(const ItemInventario *item);
 
-/* Quantos itens têm diferença diferente de 0 (vão gerar movimento). */
+/* Conta quantos itens têm diferença diferente de 0 (vão gerar MOV_INVENTARIO).
+ * Parâmetro: inventario. Retorno: quantidade de ajustes (>= 0). Custo O(n). */
 int inventario_ajustes(const Inventario *inventario);
 
-/* Passo 2. Grava a contagem como nova quantidade de cada produto. */
+/* Passo 2. Grava a contagem como nova quantidade de cada produto apontado.
+ * Não aloca e não falha (tudo já foi validado no passo 1). Sem retorno. Custo O(n). */
 void inventario_aplicar(Inventario *inventario);
 
-/* Libera o vetor (os produtos continuam no estoque) e deixa vazio. */
+/* Libera o vetor dinâmico com free (os produtos continuam no estoque) e
+ * zera itens/quantidade. Sem retorno. Custo O(1). */
 void inventario_liberar(Inventario *inventario);
 
 #endif /* INVENTARIO_H */

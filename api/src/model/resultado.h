@@ -24,7 +24,8 @@ typedef enum {
     RES_AGUARDANDO_ATENDENTE   /* item +18 ainda não liberado pelo atendente */
 } Resultado;
 
-/* Devolve uma mensagem em português para mostrar ao usuário. */
+/* Converte o código Resultado em mensagem literal estática em português
+ * (ou "Resultado desconhecido" se fora do enum). Não liberar o ponteiro. */
 const char *resultado_mensagem(Resultado resultado);
 
 #endif /* RESULTADO_H */

@@ -4,10 +4,18 @@
 #include <stddef.h>
 #include "model/resultado.h"
 
-/* Decodifica uma string URL; retorna INVALIDO para escape ruim, NUL ou excesso. */
+/* Decodifica string URL ('+' -> espaço, %XY -> byte) de "origem" para "destino"
+ * (buffer do chamador com "capacidade" bytes, incluindo '\0').
+ * Retorno: RES_OK ou RES_INVALIDO (escape ruim, byte NUL ou excesso). */
 Resultado formulario_decodificar(const char *origem, char *destino, size_t capacidade);
-/* Copia um campo único; distingue ausente de inválido e não aceita duplicados. */
+
+/* Procura o campo "nome" em "formulario" ("a=1&b=2") e copia o valor decodificado
+ * para "destino" (buffer do chamador). Valida todos os pares e recusa duplicados.
+ * Retorno: RES_OK, RES_NAO_ENCONTRADO (ausente) ou RES_INVALIDO. */
 Resultado formulario_campo(const char *formulario, const char *nome, char *destino, size_t capacidade);
-/* Converte inteiro decimal completo usando strtol; não altera saída em erro. */
+
+/* Converte texto decimal completo (dígitos e '-' opcional) em int usando strtol,
+ * escrevendo em "*saida" (parâmetro de saída). Não altera "*saida" em erro.
+ * Retorno: RES_OK ou RES_INVALIDO. */
 Resultado formulario_inteiro(const char *texto, int *saida);
 #endif

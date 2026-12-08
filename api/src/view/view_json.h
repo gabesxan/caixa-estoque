@@ -4,20 +4,42 @@
 #include "controller/contexto.h"
 #include "model/inventario.h"
 
-/* Anexam um objeto JSON ao buffer recebido; erros ficam em Texto.erro. */
+/* Anexa um produto como objeto JSON em "texto" (inclui estoque_baixo e margem_bp).
+ * Somente leitura em "produto"; erros de memória ficam em texto->erro. */
 void view_produto(Texto *texto, const Produto *produto);
+
+/* Anexa o carrinho como objeto JSON em "texto" (itens, totais, +18 e atendimento).
+ * Somente leitura em "carrinho"; erros de memória ficam em texto->erro. */
 void view_carrinho(Texto *texto, const Carrinho *carrinho);
+
+/* Anexa uma venda fechada em JSON (itens copiados e troco decomposto).
+ * Somente leitura em "venda"; erros de memória ficam em texto->erro. */
 void view_venda(Texto *texto, const Venda *venda);
-/* Escreve envelope pagamento/null, com exemplo Pix inválido de demonstração. */
+
+/* Anexa envelope {"pagamento": ...} ou {"pagamento": null}, com texto Pix
+ * fictício de demonstração quando forma == PAGAMENTO_PIX. */
 void view_pagamento(Texto *texto, const Pagamento *pagamento);
+
+/* Anexa uma movimentação em JSON (campos não aplicáveis saem como null).
+ * Somente leitura em "movimento"; erros de memória ficam em texto->erro. */
 void view_movimento(Texto *texto, const Movimento *movimento);
-/* Resultado do inventário já aplicado: totais, motivo, observação e itens. */
+
+/* Anexa resultado do inventário já aplicado (totais, motivo, observação e itens).
+ * Somente leitura em "inventario"; erros de memória ficam em texto->erro. */
 void view_inventario(Texto *texto, const Inventario *inventario, MotivoMovimento motivo, const char *observacao);
+
+/* Anexa indicadores agregados do sistema (estoque, vendas, faturamento e gravacao_ok).
+ * Somente leitura em "contexto"; erros de memória ficam em texto->erro. */
 void view_resumo(Texto *texto, const Contexto *contexto);
-/* Traduz Resultado para status e objeto de erro; limpa corpo anterior. */
-/* Acrescenta aviso ao objeto de sucesso já pronto; sem retorno. */
+
+/* Acrescenta o campo "aviso" a um objeto JSON de sucesso já fechado ('}');
+ * não altera o status HTTP nem faz nada se texto->erro estiver marcado. */
 void view_aviso_gravacao(Texto *texto);
+
+/* Traduz Resultado para status HTTP e objeto JSON de erro; limpa corpo anterior. */
 void view_erro(Resposta *resposta, Resultado resultado);
-/* Monta erro de transporte/rota com código e mensagem explícitos. */
+
+/* Monta resposta de erro HTTP com status, código e mensagem explícitos;
+ * libera qualquer corpo parcial anterior antes de escrever. */
 void view_erro_http(Resposta *resposta, int status, const char *codigo, const char *mensagem);
 #endif

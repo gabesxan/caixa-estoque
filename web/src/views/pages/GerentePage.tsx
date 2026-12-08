@@ -106,6 +106,8 @@ export function GerentePage() {
   function guardarFocoAtual() {
     if (document.activeElement instanceof HTMLElement) {
       retornoFocoDialogRef.current = document.activeElement
+      // Libera o foco antes de o Radix aplicar aria-hidden ao fundo (evita "Blocked aria-hidden ... retained focus").
+      document.activeElement.blur()
     }
   }
 

@@ -13,14 +13,16 @@ export function OpticaDoVidro() {
         <filter id="lente-bip" colorInterpolationFilters="sRGB">
           <feTurbulence
             type="fractalNoise"
-            baseFrequency=".013 .018"
+            baseFrequency=".008 .012"
             numOctaves="2"
-            result="relevo"
+            seed="7"
+            result="ruido"
           />
+          <feGaussianBlur in="ruido" stdDeviation="1.8" result="relevo" />
           <feDisplacementMap
             in="SourceGraphic"
             in2="relevo"
-            scale="22"
+            scale="44"
             xChannelSelector="R"
             yChannelSelector="G"
           />

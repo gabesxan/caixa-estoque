@@ -23,6 +23,7 @@ import {
 } from '../models/contrato'
 
 const BASE_API = '/api'
+export const EVENTO_GRAVACAO = 'bip:gravacao'
 
 /**
  * Monta um corpo application/x-www-form-urlencoded a partir de um dicionário simples.
@@ -66,6 +67,14 @@ async function requisitar<T>(caminho: string, opcoes?: RequestInit): Promise<T> 
     throw new ErroApi(mensagem, codigo, resposta.status)
   }
 
+  // O aviso é transversal: pode acompanhar uma venda, um movimento ou uma leitura.
+  if (corpo && typeof corpo === 'object') {
+    if ('aviso' in corpo && typeof corpo.aviso === 'string') {
+      window.dispatchEvent(new CustomEvent(EVENTO_GRAVACAO, { detail: corpo.aviso }))
+    } else if ('gravacao_ok' in corpo && corpo.gravacao_ok === true) {
+      window.dispatchEvent(new CustomEvent(EVENTO_GRAVACAO, { detail: null }))
+    }
+  }
   return corpo as T
 }
 
@@ -113,6 +122,7 @@ export function criarProduto(dados: DadosCadastroProduto): Promise<Produto> {
     opcoesFormulario('POST', {
       codigo: dados.codigo,
       nome: dados.nome,
+      custo_centavos: dados.custo_centavos,
       preco_centavos: dados.preco_centavos,
       quantidade: dados.quantidade,
       estoque_minimo: dados.estoque_minimo,
@@ -128,6 +138,7 @@ export function atualizarProduto(
     `/produtos/${encodeURIComponent(codigo)}`,
     opcoesFormulario('PUT', {
       nome: dados.nome,
+      custo_centavos: dados.custo_centavos,
       preco_centavos: dados.preco_centavos,
       estoque_minimo: dados.estoque_minimo,
     }),
@@ -143,10 +154,11 @@ export function removerProduto(codigo: string): Promise<MensagemApi> {
 export function registrarEntradaEstoque(
   codigo: string,
   quantidade: number,
+  custoCentavos?: number,
 ): Promise<Produto> {
   return requisitar<Produto>(
     `/produtos/${encodeURIComponent(codigo)}/entrada`,
-    opcoesFormulario('POST', { quantidade }),
+    opcoesFormulario('POST', { quantidade, custo_centavos: custoCentavos }),
   )
 }
 
@@ -249,10 +261,7 @@ export function cancelarPagamentoApi(): Promise<RespostaPagamento> {
 }
 
 export function chamarAtendenteApi(motivo: MotivoAtendimento): Promise<Carrinho> {
-  return requisitar<Carrinho>(
-    '/atendente/chamar',
-    opcoesFormulario('POST', { motivo }),
-  )
+  return requisitar<Carrinho>('/atendente/chamar', opcoesFormulario('POST', { motivo }))
 }
 
 export function liberarAtendenteApi(): Promise<Carrinho> {

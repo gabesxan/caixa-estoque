@@ -118,7 +118,9 @@ export function CarrinhoRecibo({
                       className="btn-qtd"
                       disabled={carregando}
                       aria-label={`Diminuir quantidade de ${item.nome}`}
-                      onClick={() => onAlterarQuantidade(item.codigo, item.quantidade - 1)}
+                      onClick={() =>
+                        onAlterarQuantidade(item.codigo, item.quantidade - 1)
+                      }
                     >
                       <MaterialIcon name="remove" size={20} />
                     </button>
@@ -135,7 +137,9 @@ export function CarrinhoRecibo({
                       className="btn-qtd"
                       disabled={carregando || item.quantidade >= item.disponivel}
                       aria-label={`Aumentar quantidade de ${item.nome}`}
-                      onClick={() => onAlterarQuantidade(item.codigo, item.quantidade + 1)}
+                      onClick={() =>
+                        onAlterarQuantidade(item.codigo, item.quantidade + 1)
+                      }
                     >
                       <MaterialIcon name="add" size={20} />
                     </button>

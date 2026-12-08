@@ -151,10 +151,7 @@ export function useEstoque() {
 
   /** Atualiza nome, preço e estoque mínimo de um produto via PUT /api/produtos/:codigo. */
   const editarProduto = useCallback(
-    async (
-      codigo: string,
-      dados: DadosEdicaoProduto,
-    ): Promise<ResultadoAcaoEstoque> => {
+    async (codigo: string, dados: DadosEdicaoProduto): Promise<ResultadoAcaoEstoque> => {
       setSalvando(true)
       setErro(null)
       setAvisoSucesso(null)
@@ -198,16 +195,22 @@ export function useEstoque() {
 
   /** Registra entrada de unidades no estoque via POST /api/produtos/:codigo/entrada. */
   const darEntrada = useCallback(
-    async (codigo: string, quantidade: number): Promise<ResultadoAcaoEstoque> => {
+    async (
+      codigo: string,
+      quantidade: number,
+      custoCentavos?: number,
+    ): Promise<ResultadoAcaoEstoque> => {
       setSalvando(true)
       setErro(null)
       setAvisoSucesso(null)
       try {
-        const atualizado = await registrarEntradaEstoque(codigo, quantidade)
-        await recarregarTudo(busca, soEstoqueBaixo)
-        setAvisoSucesso(
-          `Entrada de +${quantidade} em "${atualizado.nome}" registrada.`,
+        const atualizado = await registrarEntradaEstoque(
+          codigo,
+          quantidade,
+          custoCentavos,
         )
+        await recarregarTudo(busca, soEstoqueBaixo)
+        setAvisoSucesso(`Entrada de +${quantidade} em "${atualizado.nome}" registrada.`)
         return { ok: true }
       } catch (err) {
         const msg = traduzirErro(err)

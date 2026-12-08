@@ -5,12 +5,13 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstoque } from '../../controllers/useEstoque'
 import type { Produto, TipoMovimento } from '../../models/contrato'
-import { descreverTipoMovimento } from '../../models/estoque'
+import { formatarMargemBruta, descreverTipoMovimento } from '../../models/estoque'
 import {
   formatarCentavos,
   formatarDataUnix,
   rotuloFormaPagamento,
 } from '../../models/formatadores'
+import { AvisoDeGravacao } from '../components/AvisoDeGravacao'
 import { MaterialIcon, type MaterialIconName } from '../components/MaterialIcon'
 import {
   ConfirmarRemocaoDialog,
@@ -111,6 +112,7 @@ export function GerentePage() {
           <span>Voltar ao caixa</span>
         </Link>
       </header>
+      <AvisoDeGravacao />
 
       <main className="gerente-conteudo">
         <h1 className="sr-only">Área do Gerente — Gestão de Estoque Bip!</h1>
@@ -206,10 +208,7 @@ export function GerentePage() {
         </div>
 
         {aba === 'resumo' && (
-          <ResumoPainel
-            resumo={estoque.resumo}
-            produtos={estoque.todosProdutosGrafico}
-          />
+          <ResumoPainel resumo={estoque.resumo} produtos={estoque.todosProdutosGrafico} />
         )}
 
         {aba === 'produtos' && (
@@ -239,11 +238,7 @@ export function GerentePage() {
                 <span>Só estoque baixo</span>
               </button>
 
-              <button
-                type="button"
-                className="btn-novo-produto"
-                onClick={abrirCadastro}
-              >
+              <button type="button" className="btn-novo-produto" onClick={abrirCadastro}>
                 <MaterialIcon name="add" size={20} />
                 <span>Novo produto</span>
               </button>
@@ -261,6 +256,7 @@ export function GerentePage() {
                       <th>Código</th>
                       <th>Produto</th>
                       <th>Preço</th>
+                      <th>Margem bruta</th>
                       <th>Estoque</th>
                       <th>Ações</th>
                     </tr>
@@ -282,6 +278,9 @@ export function GerentePage() {
                         </td>
                         <td className="mono-num" style={{ fontWeight: 700 }}>
                           {formatarCentavos(produto.preco_centavos)}
+                        </td>
+                        <td className="mono-num">
+                          {formatarMargemBruta(produto.margem_bp)}
                         </td>
                         <td className="mono-num">
                           <strong>{produto.quantidade}</strong>{' '}
@@ -375,7 +374,10 @@ export function GerentePage() {
                               className={`badge-mov ${desc.variante}`}
                               style={{ gap: 5 }}
                             >
-                              <MaterialIcon name={iconeTipoMovimento(mov.tipo)} size={15} />
+                              <MaterialIcon
+                                name={iconeTipoMovimento(mov.tipo)}
+                                size={15}
+                              />
                               <span>{desc.rotulo}</span>
                             </span>
                           </td>
@@ -457,9 +459,9 @@ export function GerentePage() {
           setAcaoMovimento(null)
           restaurarFocoDialog()
         }}
-        onConfirmar={(tipo, codigo, qtd) =>
+        onConfirmar={(tipo, codigo, qtd, custo) =>
           tipo === 'entrada'
-            ? estoque.darEntrada(codigo, qtd)
+            ? estoque.darEntrada(codigo, qtd, custo)
             : estoque.darSaida(codigo, qtd)
         }
       />

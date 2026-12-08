@@ -37,6 +37,7 @@ export function ProdutoDialog({
   const [codigo, setCodigo] = useState('')
   const [nome, setNome] = useState('')
   const [precoReais, setPrecoReais] = useState('')
+  const [custoReais, setCustoReais] = useState('')
   const [quantidade, setQuantidade] = useState('0')
   const [estoqueMinimo, setEstoqueMinimo] = useState('5')
   const [erroLocal, setErroLocal] = useState<string | null>(null)
@@ -44,6 +45,11 @@ export function ProdutoDialog({
   useEffect(() => {
     if (!aberto) return
     setErroLocal(null)
+    setCustoReais(
+      produtoEdicao?.custo_centavos
+        ? formatarCentavosParaInput(produtoEdicao.custo_centavos)
+        : '',
+    )
     if (produtoEdicao) {
       setCodigo(produtoEdicao.codigo)
       setNome(produtoEdicao.nome)
@@ -64,11 +70,18 @@ export function ProdutoDialog({
     setErroLocal(null)
 
     if (modoEdicao && produtoEdicao) {
-      const validacao = validarEdicaoProduto({ nome, precoReais, estoqueMinimo })
+      const validacao = validarEdicaoProduto({
+        nome,
+        precoReais,
+        estoqueMinimo,
+        custoReais,
+      })
       if (!validacao.ok) {
         setErroLocal(validacao.erro)
         return
       }
+      if (validacao.dados.custo_centavos === produtoEdicao.custo_centavos)
+        delete validacao.dados.custo_centavos
       const res = await onEditar(produtoEdicao.codigo, validacao.dados)
       if (res.ok) {
         onFechar()
@@ -82,6 +95,7 @@ export function ProdutoDialog({
       codigo,
       nome,
       precoReais,
+      custoReais,
       quantidade,
       estoqueMinimo,
     })
@@ -184,6 +198,18 @@ export function ProdutoDialog({
             </div>
           </div>
 
+          <div className="campo-grupo">
+            <label htmlFor="prod-custo">Custo unitário (R$)</label>
+            <input
+              id="prod-custo"
+              className="campo-input-gerente mono-num"
+              inputMode="decimal"
+              value={custoReais}
+              onChange={(e) => setCustoReais(e.target.value)}
+              placeholder="Opcional · Ex.: 3,20"
+              disabled={salvando}
+            />
+          </div>
           {!modoEdicao && (
             <div className="campo-grupo">
               <label htmlFor="prod-qtd">Quantidade inicial</label>

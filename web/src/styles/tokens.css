@@ -115,3 +115,25 @@ input:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+.aviso-gravacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 16px;
+  background: #fff7ed;
+  color: #16161a;
+  border-bottom: 1px solid #f97316;
+  font-size: 0.9rem;
+}
+.aviso-gravacao button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

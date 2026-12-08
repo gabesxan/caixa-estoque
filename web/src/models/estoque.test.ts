@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatarMargemBruta,
+  validarCustoOpcional,
   descreverTipoMovimento,
   formatarCentavosParaInput,
   mensagemErroEstoque,
@@ -13,6 +15,7 @@ describe('models/estoque', () => {
     const res = validarCadastroProduto({
       codigo: ' 7891000100103 ',
       nome: ' Água mineral 500ml ',
+      custoReais: '1,55',
       precoReais: '2,50',
       quantidade: '40',
       estoqueMinimo: '10',
@@ -22,6 +25,7 @@ describe('models/estoque', () => {
       dados: {
         codigo: '7891000100103',
         nome: 'Água mineral 500ml',
+        custo_centavos: 155,
         preco_centavos: 250,
         quantidade: 40,
         estoque_minimo: 10,
@@ -109,4 +113,21 @@ describe('models/estoque', () => {
       variante: 'neutro',
     })
   })
+})
+
+it('preserva custo omitido e valida os centavos do lote', () => {
+  expect(validarCustoOpcional('')).toEqual({ ok: true, dados: undefined })
+  expect(validarCustoOpcional('3,20')).toEqual({ ok: true, dados: 320 })
+  expect(validarCustoOpcional('0')).toEqual({ ok: true, dados: 0 })
+  for (const invalido of ['-1', '1,234', '10000,01'])
+    expect(validarCustoOpcional(invalido).ok).toBe(false)
+})
+
+it('exibe margem positiva, negativa, zero e custo desconhecido', () => {
+  expect([3850, -1020, 0, null].map(formatarMargemBruta)).toEqual([
+    '+38,5%',
+    '-10,2%',
+    '0,0%',
+    '— sem custo',
+  ])
 })

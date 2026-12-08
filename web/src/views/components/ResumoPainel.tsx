@@ -30,6 +30,12 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
 
   return (
     <>
+      {resumo.gravacao_ok === false && (
+        <span className="selo-baixo" role="status">
+          <MaterialIcon name="warning" size={16} />
+          Gravação em disco pendente
+        </span>
+      )}
       <section className="kpi-grade" aria-label="Indicadores do mercadinho">
         <article className="kpi-card">
           <span className="kpi-rotulo">Produtos</span>
@@ -52,10 +58,18 @@ export function ResumoPainel({ resumo, produtos }: ResumoPainelProps) {
         </article>
 
         <article className="kpi-card">
-          <span className="kpi-rotulo">Valor em estoque</span>
+          <span className="kpi-rotulo">Valor em estoque (venda)</span>
           <span className="kpi-valor mono-num">
             {formatarCentavos(resumo.valor_estoque_centavos)}
           </span>
+          <strong>
+            A custo: {formatarCentavos(resumo.valor_estoque_custo_centavos)}
+          </strong>
+          {resumo.produtos_sem_custo > 0 && (
+            <small>
+              Sem custo informado: {resumo.produtos_sem_custo}. Fora do valor a custo.
+            </small>
+          )}
         </article>
 
         <article className="kpi-card">

@@ -7,23 +7,41 @@ import type {
   DadosEdicaoProduto,
   TipoMovimento,
 } from './contrato'
-import {
-  normalizarCodigo,
-  parseReaisParaCentavos,
-  validarCodigo,
-} from './formatadores'
+import { normalizarCodigo, parseReaisParaCentavos, validarCodigo } from './formatadores'
 
 export interface CamposFormularioProduto {
   codigo: string
   nome: string
+  custoReais?: string
   precoReais: string
   quantidade: string
   estoqueMinimo: string
 }
 
-export type ResultadoValidacao<T> =
-  | { ok: true; dados: T }
-  | { ok: false; erro: string }
+export type ResultadoValidacao<T> = { ok: true; dados: T } | { ok: false; erro: string }
+
+export function validarCustoOpcional(texto = ''): ResultadoValidacao<number | undefined> {
+  if (!texto.trim()) return { ok: true, dados: undefined }
+  const centavos = parseReaisParaCentavos(texto)
+  if (centavos === null || centavos > 1_000_000) {
+    return {
+      ok: false,
+      erro: 'Informe um custo entre R$ 0,00 e R$ 10.000,00, com até duas casas decimais.',
+    }
+  }
+  return { ok: true, dados: centavos }
+}
+
+export function formatarMargemBruta(pontosBase: number | null): string {
+  if (pontosBase == null) return '— sem custo'
+  return (
+    (pontosBase / 100).toLocaleString('pt-BR', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+      signDisplay: 'exceptZero',
+    }) + '%'
+  )
+}
 
 function parseInteiroNaoNegativo(texto: string): number | null {
   const limpo = texto.trim()
@@ -48,6 +66,9 @@ export function validarCadastroProduto(
     return { ok: false, erro: 'Informe o nome do produto (mínimo 2 caracteres).' }
   }
 
+  const custo = validarCustoOpcional(campos.custoReais)
+  if (!custo.ok) return custo
+
   const precoCentavos = parseReaisParaCentavos(campos.precoReais)
   if (precoCentavos === null || precoCentavos <= 0) {
     return { ok: false, erro: 'Informe um preço válido maior que R$ 0,00.' }
@@ -68,6 +89,7 @@ export function validarCadastroProduto(
     dados: {
       codigo,
       nome,
+      custo_centavos: custo.dados,
       preco_centavos: precoCentavos,
       quantidade,
       estoque_minimo: estoqueMinimo,
@@ -79,12 +101,18 @@ export function validarCadastroProduto(
  * Valida o formulário de edição de produto (código e quantidade não mudam no PUT).
  */
 export function validarEdicaoProduto(
-  campos: Pick<CamposFormularioProduto, 'nome' | 'precoReais' | 'estoqueMinimo'>,
+  campos: Pick<
+    CamposFormularioProduto,
+    'nome' | 'precoReais' | 'estoqueMinimo' | 'custoReais'
+  >,
 ): ResultadoValidacao<DadosEdicaoProduto> {
   const nome = campos.nome.trim()
   if (nome.length < 2) {
     return { ok: false, erro: 'Informe o nome do produto (mínimo 2 caracteres).' }
   }
+
+  const custo = validarCustoOpcional(campos.custoReais)
+  if (!custo.ok) return custo
 
   const precoCentavos = parseReaisParaCentavos(campos.precoReais)
   if (precoCentavos === null || precoCentavos <= 0) {
@@ -100,6 +128,7 @@ export function validarEdicaoProduto(
     ok: true,
     dados: {
       nome,
+      custo_centavos: custo.dados,
       preco_centavos: precoCentavos,
       estoque_minimo: estoqueMinimo,
     },
@@ -109,9 +138,7 @@ export function validarEdicaoProduto(
 /**
  * Valida a quantidade de uma movimentação manual de entrada ou saída (inteiro >= 1).
  */
-export function validarQuantidadeMovimento(
-  texto: string,
-): ResultadoValidacao<number> {
+export function validarQuantidadeMovimento(texto: string): ResultadoValidacao<number> {
   const quantidade = parseInteiroNaoNegativo(texto)
   if (quantidade === null || quantidade <= 0) {
     return { ok: false, erro: 'Informe uma quantidade inteira maior que zero.' }

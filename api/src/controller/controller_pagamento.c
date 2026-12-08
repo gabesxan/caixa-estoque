@@ -53,7 +53,7 @@ void pagamento_simular(Contexto *contexto, const Requisicao *requisicao, Respost
         return;
     }
     contexto_registrar_venda(contexto, venda);
-    contexto_encerrar_atendimento(contexto); /* venda aprovada: caixa livre */
+    contexto_encerrar_atendimento(contexto); /* venda aprovada: chama o próximo da fila */
     contexto_salvar(contexto);
     resposta->status = 201;
     view_venda(&resposta->corpo, venda);

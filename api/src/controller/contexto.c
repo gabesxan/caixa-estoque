@@ -30,7 +30,9 @@ void contexto_iniciar(Contexto *contexto, const char *arquivo_csv)
 void contexto_encerrar_atendimento(Contexto *contexto)
 {
     cliente_liberar(contexto->atendido); /* aceita NULL */
-    contexto->atendido = NULL;
+    /* Dequeue O(1): a posse do próximo nó passa da fila para o contexto.
+     * Com a fila vazia, fila_clientes_chamar devolve NULL (caixa livre). */
+    contexto->atendido = fila_clientes_chamar(&contexto->fila);
 }
 
 /* Grava primeiro a venda (evidência do pagamento), depois estoque e eventos.
@@ -89,7 +91,8 @@ void contexto_registrar_venda(Contexto *contexto, const Venda *venda)
 void contexto_liberar(Contexto *contexto)
 {
     historico_liberar(&contexto->historico);
-    contexto_encerrar_atendimento(contexto);   /* cliente no caixa */
+    cliente_liberar(contexto->atendido);       /* cliente no caixa */
+    contexto->atendido = NULL;
     fila_clientes_liberar(&contexto->fila);    /* clientes que ainda esperam */
     carrinho_esvaziar(&contexto->carrinho);
     pilha_liberar(&contexto->vendas);

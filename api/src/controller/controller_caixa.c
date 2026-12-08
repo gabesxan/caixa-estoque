@@ -99,7 +99,7 @@ void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Respost
     int quantidade = carrinho_total_unidades(&contexto->carrinho);
     carrinho_esvaziar(&contexto->carrinho);
     contexto_registrar(contexto, MOV_CANCELAMENTO, NULL, quantidade);
-    contexto_encerrar_atendimento(contexto); /* compra cancelada: caixa livre */
+    contexto_encerrar_atendimento(contexto); /* compra cancelada: chama o próximo da fila */
     contexto_salvar(contexto);
     responder_carrinho(contexto, resposta, RES_OK);
 }
@@ -142,7 +142,7 @@ void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
     pagamento_desistir(&contexto->pagamento); /* Dinheiro encerra eventual recusa anterior. */
     contexto_registrar_venda(contexto, venda);
-    contexto_encerrar_atendimento(contexto); /* venda feita: caixa livre */
+    contexto_encerrar_atendimento(contexto); /* venda feita: chama o próximo da fila */
     contexto_salvar(contexto); /* A baixa de estoque precisa ir para o disco. */
     resposta->status = 201;    /* 201 Created: uma venda nova foi registrada. */
     view_venda(&resposta->corpo, venda);

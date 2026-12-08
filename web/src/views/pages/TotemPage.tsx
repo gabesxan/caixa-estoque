@@ -6,6 +6,7 @@ import { useEffect, useRef, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import { useCaixa } from '../../controllers/useCaixa'
+import { useFila } from '../../controllers/useFila'
 import { formatarCentavos } from '../../models/formatadores'
 import { CarrinhoRecibo } from '../components/CarrinhoRecibo'
 import { AvisoDeGravacao } from '../components/AvisoDeGravacao'
@@ -21,9 +22,17 @@ import { FilaPainel } from '../components/FilaPainel'
 export function TotemPage() {
   const reduzirMovimento = useReducedMotion()
   const caixa = useCaixa()
+  const fila = useFila()
   const botaoInicioRef = useRef<HTMLButtonElement>(null)
   const campoCodigoRef = useRef<HTMLInputElement>(null)
   const [linhaCodigoScope, animarLinhaCodigo] = useAnimate<HTMLDivElement>()
+
+  // Com cliente chamado da fila, pula a tela de abertura e vai direto para o caixa.
+  const temCliente = fila.atendendo !== null
+  const { etapa, iniciarCompra } = caixa
+  useEffect(() => {
+    if (etapa === 'inicio' && temCliente) iniciarCompra()
+  }, [etapa, temCliente, iniciarCompra])
 
   // Move o foco para o botão inicial ao abrir ou voltar para o início (ex.: após Nova compra).
   useEffect(() => {
@@ -81,7 +90,7 @@ export function TotemPage() {
         </nav>
       </header>
       <AvisoDeGravacao />
-      <FilaPainel compacto={caixa.etapa !== 'inicio'} />
+      <FilaPainel fila={fila} compacto={caixa.etapa !== 'inicio'} />
       {caixa.carrinho.atendimento && (
         <AtendenteOverlay
           atendimento={caixa.carrinho.atendimento}

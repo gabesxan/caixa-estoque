@@ -2,13 +2,18 @@
 // Mostra quem está no caixa e quem espera; entrar e chamar falam com a API em C.
 import { useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useFila } from '../../controllers/useFila'
+import type { useFila } from '../../controllers/useFila'
 import { MaterialIcon } from './MaterialIcon'
 import { Vidro } from './Vidro'
 
 /** compacto: só mostra quem está no caixa e quantos esperam (telas de bipar/pagar). */
-export function FilaPainel({ compacto = false }: { compacto?: boolean }) {
-  const fila = useFila()
+export function FilaPainel({
+  fila,
+  compacto = false,
+}: {
+  fila: ReturnType<typeof useFila>
+  compacto?: boolean
+}) {
   const [nome, setNome] = useState('')
 
   function enviar(evento: FormEvent) {

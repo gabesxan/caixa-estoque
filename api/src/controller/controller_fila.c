@@ -5,7 +5,7 @@
  *   - fila_clientes_chamar DESLIGA o nó do início e devolve o endereço:
  *     a partir daí "contexto->atendido" é o dono;
  *   - contexto_encerrar_atendimento dá o free quando a venda é aprovada
- *     ou a compra é cancelada.
+ *     ou a compra é cancelada, e já chama o próximo da fila.
  * O carrinho do caixa continua sendo contexto->carrinho; o cliente atendido
  * só identifica quem está no caixa. */
 #include "controller_fila.h"
@@ -67,7 +67,6 @@ void fila_chamar(Contexto *contexto, const Requisicao *requisicao, Resposta *res
         view_erro_http(resposta, 409, "FILA_VAZIA", "Ninguém na fila");
         return;
     }
-    contexto_encerrar_atendimento(contexto);                 /* dispensa quem não comprou nada */
-    contexto->atendido = fila_clientes_chamar(&contexto->fila); /* dequeue O(1): posse passa ao contexto */
+    contexto_encerrar_atendimento(contexto); /* dispensa quem não comprou nada e faz o dequeue do próximo */
     responder_fila(contexto, resposta);
 }

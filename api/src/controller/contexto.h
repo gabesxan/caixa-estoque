@@ -32,9 +32,10 @@ void contexto_iniciar(Contexto *contexto, const char *arquivo_csv);
  * marca gravacao_ok = 0 e emite aviso em stderr, preservando a operação em memória. */
 void contexto_salvar(Contexto *contexto);
 
-/* Encerra o atendimento atual: libera o Cliente (cliente_liberar) e deixa
- * "atendido" em NULL. Chamado após venda aprovada ou compra cancelada.
- * Aceita caixa já livre (não faz nada). Sem retorno. */
+/* Encerra o atendimento atual e já PUXA O PRÓXIMO: libera o Cliente
+ * (cliente_liberar) e faz o dequeue do primeiro da fila para o caixa.
+ * Se a fila estiver vazia, "atendido" fica NULL (caixa livre).
+ * Chamado após venda aprovada, compra cancelada ou "chamar próximo". */
 void contexto_encerrar_atendimento(Contexto *contexto);
 
 /* Reserva espaço para "quantidade" eventos no histórico ANTES de alterar o estado.

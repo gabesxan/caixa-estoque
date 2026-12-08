@@ -1,4 +1,4 @@
-// Camada VIEW (MVC) — Recibo pós-pagamento com toque de arcade no troco.
+// Camada VIEW (MVC) — Recibo pós-pagamento com selo de demonstração e toque arcade no troco.
 // Microinteração 3: cédulas/moedas de troco_detalhado entram em cascata (stagger 40 ms).
 
 import { useEffect, useRef } from 'react'
@@ -33,6 +33,11 @@ export function ReciboVenda({ venda, onNovaCompra }: ReciboVendaProps) {
         <div className="recibo-borda-topo" aria-hidden="true" />
 
         <div className="recibo-corpo">
+          <div className="selo-demo-topo">
+            <MaterialIcon name="info" size={16} />
+            <span>Pagamento de demonstração · sem cobrança real</span>
+          </div>
+
           <div className="carimbo-pago">
             <MaterialIcon name="check_circle" size={22} />
             <span>Compra paga</span>

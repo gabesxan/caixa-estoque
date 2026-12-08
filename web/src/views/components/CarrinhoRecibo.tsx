@@ -1,6 +1,6 @@
 // Camada VIEW (MVC) — Cupom do carrinho com estética de papel térmico.
 // Microinteração 1: flash verde 180 ms no item novo + slide curto + pulso leve no total.
-// Total e botão Pagar ficam fixos no rodapé, sempre visíveis sem rolagem.
+// Suporta selos +18 (Conferência / Liberado +18) e faixa que troca a ação principal para chamar atendente.
 
 import { AnimatePresence, motion } from 'motion/react'
 import type { Carrinho } from '../../models/contrato'
@@ -16,6 +16,7 @@ interface CarrinhoReciboProps {
   onRemoverItem: (codigo: string) => void
   onCancelarCompra: () => void
   onPagar: () => void
+  onChamarAtendenteIdade: () => void
 }
 
 export function CarrinhoRecibo({
@@ -26,8 +27,10 @@ export function CarrinhoRecibo({
   onRemoverItem,
   onCancelarCompra,
   onPagar,
+  onChamarAtendenteIdade,
 }: CarrinhoReciboProps) {
   const temItens = carrinho.itens.length > 0
+  const pendenteIdade = Boolean(carrinho.pendente_atendente)
 
   return (
     <section className="cupom-shell" aria-label="Carrinho de compras">
@@ -89,7 +92,21 @@ export function CarrinhoRecibo({
                     />
                   )}
                   <div>
-                    <h3 className="item-cupom-nome">{item.nome}</h3>
+                    <h3 className="item-cupom-nome">
+                      <span>{item.nome}</span>
+                      {item.restrito_idade && !item.liberado && (
+                        <span className="selo-idade-pendente">
+                          <MaterialIcon name="warning" size={14} />
+                          <span>+18 · Conferência</span>
+                        </span>
+                      )}
+                      {item.restrito_idade && item.liberado && (
+                        <span className="selo-idade-liberado">
+                          <MaterialIcon name="check_circle" size={14} />
+                          <span>Liberado +18</span>
+                        </span>
+                      )}
+                    </h3>
                     <div className="item-cupom-detalhe mono-num">
                       {item.codigo} · {formatarCentavos(item.preco_centavos)} un.
                     </div>
@@ -159,15 +176,36 @@ export function CarrinhoRecibo({
           </motion.span>
         </div>
 
-        <button
-          type="button"
-          className="btn-primario-grande btn-pagar-full"
-          disabled={!temItens || carregando}
-          onClick={onPagar}
-        >
-          <MaterialIcon name="payments" size={24} />
-          Pagar
-        </button>
+        {pendenteIdade && (
+          <div className="faixa-idade-pendente" role="status" aria-live="polite">
+            <MaterialIcon name="warning" size={20} />
+            <span>
+              Tem item +18 no cupom — chame o atendente para liberar o pagamento
+            </span>
+          </div>
+        )}
+
+        {pendenteIdade ? (
+          <button
+            type="button"
+            className="btn-primario-grande btn-pagar-full"
+            disabled={!temItens || carregando}
+            onClick={onChamarAtendenteIdade}
+          >
+            <MaterialIcon name="notifications_active" size={24} />
+            Chamar atendente (+18)
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-primario-grande btn-pagar-full"
+            disabled={!temItens || carregando}
+            onClick={onPagar}
+          >
+            <MaterialIcon name="payments" size={24} />
+            Pagar
+          </button>
+        )}
       </div>
     </section>
   )

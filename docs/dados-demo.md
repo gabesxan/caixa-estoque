@@ -12,7 +12,7 @@ Base de exemplo com 65 produtos de supermercado brasileiro (60 de consumo geral 
 
 > **Aviso:** **preços, quantidades e custos são fictícios** (plausíveis, em centavos). Não representam preço de mercado nem estoque real. O `custo_centavos` (6ª coluna) fica entre 60% e 74% do preço, só para mostrar a margem.
 
-> **+18 (C3):** 5 bebidas alcoólicas estão marcadas com `restrito_idade = 1` (Heineken Original, Heineken 350ml, Budweiser 269ml, Skol 350 e Brahma). Os outros 60 produtos têm `0`. Ao passar um deles no carrinho, o pagamento fica em `AGUARDANDO_ATENDENTE` até o atendente liberar com `POST /api/atendente/liberar`.
+> **+18 (C3):** 5 bebidas alcoólicas estão marcadas com `restrito_idade = 1` (Cerveja Heineken Original, Heineken 350ml, Budweiser 269ml, Cerveja Skol 350 e Cerveja Brahma). Os outros 60 produtos têm `0`. Ao passar um deles no carrinho, o pagamento fica em `AGUARDANDO_ATENDENTE` até o atendente liberar com `POST /api/atendente/liberar`.
 
 ## Números da verificação
 
@@ -27,7 +27,7 @@ Base de exemplo com 65 produtos de supermercado brasileiro (60 de consumo geral 
 
 Todos os 65 códigos do CSV têm DV correto (conferido localmente) e foram confirmados como "product found".
 
-**Bebidas +18 (J5):** buscamos 10 marcas alcoólicas no Brasil (Heineken, Brahma, Skol, Budweiser, Amstel, Stella Artois, Corona, Ypioca, Smirnoff e Casillero del Diablo). Conferimos 6 códigos com prefixo 789: todos "product found" e DV correto. Entraram 5 (Heineken Original, Heineken 350ml, Budweiser 269ml, Skol 350, Brahma). Descartados: Ypioca Castanheira (o OFF não diz que é cachaça); Heineken Zero e Corona Cero (sem álcool). Smirnoff teve 0 resultados; Casillero del Diablo deu 503 e não foi conferido.
+**Bebidas +18 (J5):** buscamos 10 marcas alcoólicas no Brasil (Heineken, Brahma, Skol, Budweiser, Amstel, Stella Artois, Corona, Ypioca, Smirnoff e Casillero del Diablo). Conferimos 6 códigos com prefixo 789: todos "product found" e DV correto. Entraram 5 (Cerveja Heineken Original, Heineken 350ml, Budweiser 269ml, Cerveja Skol 350, Cerveja Brahma). Heineken Original e Brahma não têm tamanho no OFF, então o nome traz só o tipo; Skol traz "350" sem unidade. Descartados: Ypioca Castanheira (o OFF não diz que é cachaça); Heineken Zero e Corona Cero (sem álcool). Smirnoff teve 0 resultados; Casillero del Diablo deu 503 e não foi conferido.
 
 **Marcas trocadas:** Omo, Ypê e Trakinas não apareceram nas buscas. No lugar, usamos Lacta/Bis, Oreo, Negresco, Itambé, Sadia, Heinz, Knorr, Fanta, Sprite, Del Valle e Turma da Mônica, todos confirmados no Open Food Facts. Toddy, Nescau, Nestlé, Camil e Tio João já estavam na lista.
 

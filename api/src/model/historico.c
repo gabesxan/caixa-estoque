@@ -283,6 +283,7 @@ Resultado historico_salvar_vendas(Historico *historico, const PilhaVendas *pilha
     for (const Venda *v = pilha->topo; v != NULL && v->id > historico->ultima_venda_gravada; v = v->abaixo) ++n;
     if (n == 0) return RES_OK;
     if (n > SIZE_MAX / sizeof(const Venda *)) return RES_SEM_MEMORIA;
+    /* Vetor temporário de ponteiros emprestados para gravar em ordem cronológica (mais antiga antes). */
     const Venda **ordem = malloc(n * sizeof *ordem);
     if (ordem == NULL) return RES_SEM_MEMORIA;
     const Venda *v = pilha->topo;

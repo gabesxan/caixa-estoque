@@ -68,6 +68,8 @@ Resultado carrinho_adicionar(Carrinho *carrinho, Produto *produto, int quantidad
     novo->quantidade = quantidade;
     novo->liberado = 0; /* Item novo nunca chega liberado, nem depois de uma liberação. */
     novo->proximo = NULL;
+    /* Ponteiro para ponteiro: aponta para o elo (&inicio ou &anterior->proximo)
+     * onde o novo nó será ligado, sem caso especial para carrinho vazio. */
     ItemCarrinho **fim = &carrinho->inicio;
     while (*fim != NULL) {
         fim = &(*fim)->proximo; /* Procura o último elo vazio. */
@@ -102,6 +104,8 @@ Resultado carrinho_alterar(Carrinho *carrinho, const char *codigo, int nova_quan
 /* Remove o código e libera somente seu item; retorna não encontrado se ausente. */
 Resultado carrinho_remover(Carrinho *carrinho, const char *codigo)
 {
+    /* Ponteiro para ponteiro: permite desligar o primeiro nó ou um nó do meio
+     * com a mesma atribuição *elo = removido->proximo. */
     ItemCarrinho **elo = &carrinho->inicio;
     while (*elo != NULL && strcmp((*elo)->produto->codigo, codigo) != 0) {
         elo = &(*elo)->proximo;
@@ -131,6 +135,8 @@ int carrinho_contar_itens(const Carrinho *carrinho)
  * "proximo" do item anterior. Quem chama já validou 0 <= p <= n. */
 static ItemCarrinho **elo_da_posicao(Carrinho *carrinho, int posicao)
 {
+    /* Ponteiro para ponteiro: permite desligar o primeiro nó ou um nó do meio
+     * com a mesma atribuição *elo = removido->proximo. */
     ItemCarrinho **elo = &carrinho->inicio;
     for (int i = 0; i < posicao; i++) {
         elo = &(*elo)->proximo; /* Anda um nó por vez: lista não tem índice. */

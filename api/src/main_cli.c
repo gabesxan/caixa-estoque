@@ -73,7 +73,7 @@ static void cliente_entrar(Demo *demo)
 {
     char nome[TAM_LINHA];
     if (!ler_linha("Nome do cliente: ", nome)) return;
-    const Cliente *entrou = NULL;
+    const Cliente *entrou = NULL; /* &entrou (const Cliente **): saída emprestada; a fila continua dona. */
     Resultado r = fila_clientes_entrar(&demo->fila, nome, &entrou);
     if (r != RES_OK) { printf("Erro: %s\n", resultado_mensagem(r)); return; }
     printf("[FILA] enqueue %s (senha %d) -> %d na fila\n",
@@ -98,6 +98,7 @@ static void chamar_proximo(Demo *demo)
         printf("Ainda há cliente no caixa (%s): pague ou desista antes.\n", demo->atendido->nome);
         return;
     }
+    /* DEQUEUE: a posse do nó passa da fila para demo->atendido até cliente_liberar. */
     demo->atendido = fila_clientes_chamar(&demo->fila);
     if (demo->atendido == NULL) { printf("[FILA] vazia: ninguém para chamar\n"); return; }
     printf("[FILA] dequeue %s (senha %d) -> no caixa; restam %d\n",
@@ -194,7 +195,7 @@ static void pagar(Demo *demo)
         printf("Número inválido.\n");
         return;
     }
-    const Venda *venda = NULL;
+    const Venda *venda = NULL; /* &venda (const Venda **): saída emprestada; a pilha é dona da venda. */
     Resultado r = caixa_finalizar(&demo->atendido->carrinho, &demo->vendas, &demo->movimentos,
                                   PAGAMENTO_DINHEIRO, recebido, &venda);
     if (r != RES_OK) { printf("Erro: %s\n", resultado_mensagem(r)); return; }

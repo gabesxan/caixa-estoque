@@ -54,6 +54,7 @@ Resultado pagamento_aprovar(Pagamento *pagamento, Carrinho *carrinho,
                             PilhaVendas *vendas, FilaMovimentos *movimentos,
                             const Venda **venda_criada)
 {
+    /* venda_criada (const Venda **) é parâmetro de saída: zera antes de repassar a caixa_finalizar. */
     if (venda_criada != NULL) *venda_criada = NULL;
     if (pagamento->estado != PAGAMENTO_PENDENTE) return RES_SEM_PAGAMENTO_PENDENTE;
     Resultado resultado = caixa_finalizar(carrinho, vendas, movimentos, pagamento->forma,

@@ -39,7 +39,7 @@ Resultado fila_clientes_entrar(FilaClientes *fila, const char *nome,
     fila->fim = novo;              /* Em ambos os casos ele vira o novo fim. */
     fila->tamanho++;
     if (entrou != NULL) {
-        *entrou = novo;
+        *entrou = novo; /* Parâmetro de saída (**): devolve endereço emprestado; a fila continua dona. */
     }
     return RES_OK;
 }

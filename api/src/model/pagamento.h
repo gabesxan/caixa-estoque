@@ -26,7 +26,8 @@ typedef struct {
 void pagamento_iniciar(Pagamento *pagamento);
 /* Retorna PAGAMENTO_PENDENTE se o carrinho estiver travado, senão OK. */
 Resultado pagamento_permitir_edicao(const Pagamento *pagamento);
-/* Solicita cartão/Pix com carrinho válido; retorna erro sem alterar estado. */
+/* Solicita cartão/Pix com carrinho válido (sem +18 pendente); retorna erro
+ * sem alterar estado. */
 Resultado pagamento_solicitar(Pagamento *pagamento, const Carrinho *carrinho, FormaPagamento forma);
 /* Só PENDENTE pode ser recusado; devolve SEM_PAGAMENTO_PENDENTE nos demais. */
 Resultado pagamento_recusar(Pagamento *pagamento);

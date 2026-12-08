@@ -52,6 +52,23 @@ static Resultado ler_custo_opcional(const char *corpo, int *custo, int *informad
     return RES_OK;
 }
 
+/* Lê o campo "restrito_idade" opcional (produto +18).
+ *   - ausente:  OK, "informado" = 0 (cadastro usa 0; edição mantém o atual);
+ *   - "0"/"1":  OK, "informado" = 1 e "restrito" recebe o valor;
+ *   - outro:    RES_INVALIDO (inclusive "true", "2" ou texto vazio). */
+static Resultado ler_restrito_opcional(const char *corpo, int *restrito, int *informado)
+{
+    char texto[8];
+    *restrito = 0;
+    *informado = 0;
+    Resultado resultado = formulario_campo(corpo, "restrito_idade", texto, sizeof texto);
+    if (resultado == RES_NAO_ENCONTRADO) return RES_OK; /* campo opcional */
+    if (resultado != RES_OK || (strcmp(texto, "0") != 0 && strcmp(texto, "1") != 0)) return RES_INVALIDO;
+    *restrito = texto[0] == '1';
+    *informado = 1;
+    return RES_OK;
+}
+
 /* Procura o produto pelo código. Se não achar, escreve o erro 404 na resposta.
  * Retorno: o endereço do produto (que continua dono da lista), ou NULL. */
 static Produto *buscar(Contexto *contexto, const char *codigo, Resposta *resposta)
@@ -100,7 +117,8 @@ void produto_obter(Contexto *contexto, const Requisicao *requisicao, Resposta *r
 }
 
 /* POST /api/produtos: cadastra um produto novo.
- * Campos: codigo, nome, preco_centavos, quantidade e estoque_minimo.
+ * Campos: codigo, nome, preco_centavos, quantidade e estoque_minimo;
+ * opcionais: custo_centavos (padrão 0) e restrito_idade=0|1 (padrão 0).
  * Fluxo: ler e validar → criar o nó com malloc → inserir na lista ordenada
  * → registrar o cadastro na fila de movimentos → salvar o CSV → responder 201.
  * Se a inserção recusar (código repetido), liberamos o nó que criamos. */
@@ -120,7 +138,11 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
     /* Custo de compra é opcional: ausente vira 0 ("não informado"). */
     int custo = 0;
     int custo_informado = 0;
-    if (ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK) {
+    /* restrito_idade também é opcional: ausente = 0 (produto livre). */
+    int restrito = 0;
+    int restrito_informado = 0;
+    if (ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK ||
+        ler_restrito_opcional(requisicao->corpo, &restrito, &restrito_informado) != RES_OK) {
         view_erro(resposta, RES_INVALIDO);
         return;
     }
@@ -139,6 +161,7 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         return;
     }
     novo->custo_centavos = custo; /* 0 quando o cliente não mandou custo */
+    produto_definir_restrito_idade(novo, restrito); /* já validado: 0 ou 1 */
     Resultado resultado = estoque_inserir(&contexto->estoque, novo);
     if (resultado != RES_OK) {
         free(novo); /* O estoque recusou, portanto ainda somos donos do nó. */
@@ -166,16 +189,22 @@ void produto_editar(Contexto *contexto, const Requisicao *requisicao, Resposta *
         view_erro(resposta, RES_INVALIDO);
         return;
     }
-    /* Custo só é trocado se o cliente mandou o campo; sem ele, fica como está. */
+    /* Custo e +18 só mudam se o cliente mandou o campo; sem ele, ficam como estão. */
     int custo = 0;
     int custo_informado = 0;
-    if (ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK) {
+    int restrito = 0;
+    int restrito_informado = 0;
+    if (ler_custo_opcional(requisicao->corpo, &custo, &custo_informado) != RES_OK ||
+        ler_restrito_opcional(requisicao->corpo, &restrito, &restrito_informado) != RES_OK) {
         view_erro(resposta, RES_INVALIDO);
         return;
     }
     Resultado resultado = produto_atualizar(produto, nome, preco, minimo);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
     if (custo_informado) produto_definir_custo(produto, custo); /* já validado acima */
+    /* Se o produto estiver num carrinho, o item vê a mudança pelo ponteiro:
+     * marcar como +18 agora deixa o pagamento pendente de atendente. */
+    if (restrito_informado) produto_definir_restrito_idade(produto, restrito);
     contexto_salvar(contexto);
     view_produto(&resposta->corpo, produto);
 }

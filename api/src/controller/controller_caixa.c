@@ -87,7 +87,8 @@ void carrinho_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta
 }
 
 /* DELETE /api/carrinho: cancela a compra inteira. Esvazia o carrinho sem
- * baixar o estoque, porque a baixa só acontece no pagamento. */
+ * baixar o estoque, porque a baixa só acontece no pagamento. Esvaziar também
+ * encerra o chamado de atendente (o cliente foi embora). */
 void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     Resultado trava = pagamento_permitir_edicao(&contexto->pagamento);

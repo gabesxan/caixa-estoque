@@ -250,8 +250,8 @@ static void testar_custo_no_csv(void)
 
     char conteudo[1024];
     ler_arquivo(caminho, conteudo, sizeof conteudo);
-    CONFERE(strstr(conteudo, "estoque_minimo;custo_centavos\n") != NULL);
-    CONFERE(strstr(conteudo, "7890006;Cafe;1259;10;4;831\n") != NULL);
+    CONFERE(strstr(conteudo, "estoque_minimo;custo_centavos;restrito_idade\n") != NULL);
+    CONFERE(strstr(conteudo, "7890006;Cafe;1259;10;4;831;0\n") != NULL);
 
     Estoque lido;
     estoque_iniciar(&lido);
@@ -262,9 +262,67 @@ static void testar_custo_no_csv(void)
     remove(caminho);
 }
 
+/* 7ª coluna restrito_idade (C3): 7 colunas leem 0/1; 5 e 6 continuam
+ * carregando com restrito = 0; valor fora de 0/1 recusa a linha; salvar
+ * grava as 7 colunas e o +18 volta igual. */
+static void testar_restrito_idade_no_csv(void)
+{
+    char caminho[64];
+    criar_temporario(caminho, sizeof caminho);
+
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos;restrito_idade\n"
+        "CERV1;Cerveja;599;10;2;350;1\n"
+        "PAO1;Pao;100;10;2;60;0\n"
+        "RUIM1;Ruim;100;1;0;0;2\n"
+        "RUIM2;Ruim;100;1;0;0;sim\n"
+        "RUIM3;Ruim;100;1;0;0;1;extra\n");
+    Estoque sete;
+    estoque_iniciar(&sete);
+    CONFERE(persistencia_carregar(&sete, caminho) == RES_OK);
+    CONFERE(sete.tamanho == 2);
+    CONFERE(estoque_buscar(&sete, "CERV1") != NULL && estoque_buscar(&sete, "CERV1")->restrito_idade == 1);
+    CONFERE(estoque_buscar(&sete, "CERV1")->custo_centavos == 350);
+    CONFERE(estoque_buscar(&sete, "PAO1") != NULL && estoque_buscar(&sete, "PAO1")->restrito_idade == 0);
+
+    /* Ida e volta: salvar escreve as 7 colunas. */
+    CONFERE(persistencia_salvar(&sete, caminho) == RES_OK);
+    char conteudo[1024];
+    ler_arquivo(caminho, conteudo, sizeof conteudo);
+    CONFERE(strncmp(conteudo, "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos;restrito_idade\n", 83) == 0);
+    CONFERE(strstr(conteudo, "CERV1;Cerveja;599;10;2;350;1\n") != NULL);
+    CONFERE(strstr(conteudo, "PAO1;Pao;100;10;2;60;0\n") != NULL);
+    Estoque lido;
+    estoque_iniciar(&lido);
+    CONFERE(persistencia_carregar(&lido, caminho) == RES_OK);
+    CONFERE(lido.tamanho == 2 && estoque_buscar(&lido, "CERV1")->restrito_idade == 1);
+    estoque_liberar(&lido);
+    estoque_liberar(&sete);
+
+    /* 6 e 5 colunas (arquivos antigos): restrito = 0. */
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos\n"
+        "SEIS1;Seis;100;1;0;50\n");
+    Estoque seis;
+    estoque_iniciar(&seis);
+    CONFERE(persistencia_carregar(&seis, caminho) == RES_OK);
+    CONFERE(seis.tamanho == 1 && seis.inicio->restrito_idade == 0 && seis.inicio->custo_centavos == 50);
+    estoque_liberar(&seis);
+    escrever_arquivo(caminho,
+        "codigo;nome;preco_centavos;quantidade;estoque_minimo\n"
+        "CINCO1;Cinco;100;1;0\n");
+    Estoque cinco;
+    estoque_iniciar(&cinco);
+    CONFERE(persistencia_carregar(&cinco, caminho) == RES_OK);
+    CONFERE(cinco.tamanho == 1 && cinco.inicio->restrito_idade == 0);
+    estoque_liberar(&cinco);
+    remove(caminho);
+}
+
 int main(void)
 {
     testar_custo_no_csv();
+    testar_restrito_idade_no_csv();
     testar_salvar_e_carregar();
     testar_arquivo_inexistente();
     testar_salvar_em_pasta_inexistente();

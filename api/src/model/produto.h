@@ -37,6 +37,9 @@ typedef struct Produto {
     int estoque_minimo;        /* abaixo ou igual a isso => alerta           */
     int custo_centavos;        /* custo médio de COMPRA em centavos; 0 = não
                                 * informado (não inventamos esse valor)       */
+    int restrito_idade;        /* 1 = venda só para maiores de 18 anos (+18);
+                                * 0 = livre. É dado do PRODUTO; a liberação
+                                * de cada compra fica no ItemCarrinho.         */
     struct Produto *proximo;   /* próximo nó da lista, ou NULL no fim        */
 } Produto;
 
@@ -90,6 +93,10 @@ Resultado produto_validar_custo(int custo_centavos);
 
 /* Define o custo de compra do produto (usado no cadastro e na edição). */
 Resultado produto_definir_custo(Produto *produto, int custo_centavos);
+
+/* Marca (1) ou desmarca (0) o produto como +18. Qualquer outro valor é
+ * RES_INVALIDO e o produto não muda. Devolve RES_OK ou RES_INVALIDO. */
+Resultado produto_definir_restrito_idade(Produto *produto, int restrito_idade);
 
 /* Entrada de mercadoria: soma "quantidade" (> 0) ao estoque.
  * O custo NÃO muda aqui: é a função de entrada sem informação de custo. */

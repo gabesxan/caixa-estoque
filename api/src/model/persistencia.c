@@ -4,7 +4,8 @@
  * Conceito para o estudante: ler um arquivo é "pegar um pedaço por vez".
  * Usamos fgets para ler uma LINHA por vez (num buffer de tamanho fixo),
  * depois quebramos a linha nos ';' para pegar os campos de um produto:
- * 6 campos no formato atual (com custo) ou 5 em arquivos antigos (custo = 0).
+ * 7 campos no formato atual (com custo e restrito_idade), 6 em arquivos
+ * da E3 (sem restrito_idade = 0) ou 5 nos mais antigos (custo = 0 também).
  *
  * Gravar com segurança: escrevemos num arquivo temporário (.tmp) e só
  * depois trocamos pelo arquivo original com rename. Assim, se o programa
@@ -19,8 +20,8 @@
 #include <string.h>
 
 #define TAMANHO_LINHA 256    /* maior linha aceita, incluindo o '\n'      */
-#define TOTAL_CAMPOS 6       /* codigo;nome;preco;quantidade;minimo;custo
-                              * (arquivos antigos têm só 5 campos: custo = 0) */
+#define TOTAL_CAMPOS 7       /* codigo;nome;preco;quantidade;minimo;custo;restrito_idade
+                              * (antigos: 6 campos sem restrito, 5 sem custo) */
 #define TAMANHO_CAMINHO 4096 /* espaço para o nome do arquivo temporário  */
 
 /* Quebra a linha nos ';' trocando cada ';' por '\0'. Guarda em "campos"
@@ -88,9 +89,9 @@ static Resultado inserir_linha(Estoque *estoque, char *linha)
 {
     char *campos[TOTAL_CAMPOS];
     int achados = dividir_linha(linha, campos, TOTAL_CAMPOS);
-    /* Aceitamos o formato novo (6 campos) e o antigo (5). Antigo: custo 0,
-     * porque o arquivo não tem o valor e não inventamos um. */
-    if (achados != TOTAL_CAMPOS && achados != TOTAL_CAMPOS - 1) {
+    /* Aceitamos 7, 6 ou 5 campos. O que faltar no arquivo antigo vira 0:
+     * custo 0 = "não informado" e restrito 0 = produto livre. Não inventamos. */
+    if (achados < TOTAL_CAMPOS - 2) {
         return RES_INVALIDO;
     }
 
@@ -98,12 +99,17 @@ static Resultado inserir_linha(Estoque *estoque, char *linha)
     int quantidade = 0;
     int minimo = 0;
     int custo = 0;
+    int restrito = 0;
     if (texto_para_int(campos[2], &preco) != 0 ||
         texto_para_int(campos[3], &quantidade) != 0 ||
         texto_para_int(campos[4], &minimo) != 0) {
         return RES_INVALIDO;
     }
-    if (achados == TOTAL_CAMPOS && texto_para_int(campos[5], &custo) != 0) {
+    if (achados >= 6 && texto_para_int(campos[5], &custo) != 0) {
+        return RES_INVALIDO;
+    }
+    /* Só "0" ou "1": produto_definir_restrito_idade recusa o resto logo abaixo. */
+    if (achados == TOTAL_CAMPOS && texto_para_int(campos[6], &restrito) != 0) {
         return RES_INVALIDO;
     }
 
@@ -118,6 +124,10 @@ static Resultado inserir_linha(Estoque *estoque, char *linha)
         return RES_SEM_MEMORIA;
     }
     novo->custo_centavos = custo; /* produto_criar começa com custo 0 */
+    if (produto_definir_restrito_idade(novo, restrito) != RES_OK) {
+        free(novo); /* valor diferente de 0/1: a linha é recusada */
+        return RES_INVALIDO;
+    }
 
     Resultado resultado = estoque_inserir(estoque, novo);
     if (resultado != RES_OK) {
@@ -140,12 +150,18 @@ Resultado persistencia_carregar(Estoque *estoque, const char *caminho)
     char linha[TAMANHO_LINHA];
     int numero = 0;
 
-    /* A primeira linha é o cabeçalho: lemos e ignoramos. */
-    if (fgets(linha, sizeof linha, arquivo) != NULL) {
-        numero = 1;
+    /* A primeira linha é o cabeçalho: lemos e ignoramos. Arquivo vazio não
+     * tem produtos (OK); erro de leitura logo no início é RES_ERRO_ARQUIVO. */
+    if (fgets(linha, sizeof linha, arquivo) == NULL) {
+        int erro = ferror(arquivo);
+        fclose(arquivo);
+        return erro ? RES_ERRO_ARQUIVO : RES_OK;
     }
+    numero = 1;
 
-    while (fgets(linha, sizeof linha, arquivo) != NULL) {
+    /* Conferimos feof/ferror ANTES de cada fgets: depois do fim do arquivo
+     * ou de um erro, a posição do arquivo não é confiável e não lemos mais. */
+    while (!feof(arquivo) && !ferror(arquivo) && fgets(linha, sizeof linha, arquivo) != NULL) {
         ++numero;
 
         /* Linha maior que o buffer: não há '\n' no fim do que foi lido. */
@@ -180,16 +196,16 @@ Resultado persistencia_carregar(Estoque *estoque, const char *caminho)
  * Devolve 0 se tudo foi escrito ou -1 se algum fprintf falhou. */
 static int gravar_produtos(FILE *arquivo, const Estoque *estoque)
 {
-    /* Sempre gravamos as 6 colunas, mesmo que o arquivo de entrada tivesse 5. */
-    if (fprintf(arquivo, "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos\n") < 0) {
+    /* Sempre gravamos as 7 colunas, mesmo que o arquivo de entrada tivesse 5 ou 6. */
+    if (fprintf(arquivo, "codigo;nome;preco_centavos;quantidade;estoque_minimo;custo_centavos;restrito_idade\n") < 0) {
         return -1;
     }
 
     /* Percorre a lista com um ponteiro, do primeiro nó até o NULL final. */
     for (const Produto *p = estoque->inicio; p != NULL; p = p->proximo) {
-        if (fprintf(arquivo, "%s;%s;%d;%d;%d;%d\n", p->codigo, p->nome,
+        if (fprintf(arquivo, "%s;%s;%d;%d;%d;%d;%d\n", p->codigo, p->nome,
                     p->preco_centavos, p->quantidade, p->estoque_minimo,
-                    p->custo_centavos) < 0) {
+                    p->custo_centavos, p->restrito_idade) < 0) {
             return -1;
         }
     }

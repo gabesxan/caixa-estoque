@@ -42,6 +42,11 @@ function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
       return 'error'
     case 'pagamento_desistido':
       return 'close'
+    // Eventos do atendente (C3): chamado e liberação +18.
+    case 'atendente_chamado':
+      return 'notifications_active'
+    case 'atendente_liberado':
+      return 'verified_user'
     case 'cancelamento':
       return 'close'
     case 'item_removido':

@@ -27,8 +27,16 @@ typedef enum {
     MOV_CANCELAMENTO,
     MOV_ITEM_REMOVIDO,
     MOV_PAGAMENTO_RECUSADO,
-    MOV_PAGAMENTO_DESISTIDO
+    MOV_PAGAMENTO_DESISTIDO,
+    MOV_ATENDENTE_CHAMADO,   /* cliente chamou atendente (ajuda ou idade)   */
+    MOV_ATENDENTE_LIBERADO   /* atendente liberou os itens +18 do carrinho;
+                              * quantidade = unidades +18 liberadas         */
 } TipoMovimento;
+
+/* Último valor do enum: o log em disco (historico.c) recusa tipos maiores.
+ * Ao criar um tipo novo, acrescente NO FIM e atualize esta constante, para
+ * que os números já gravados no log continuem com o mesmo significado. */
+#define MOV_ULTIMO_TIPO MOV_ATENDENTE_LIBERADO
 
 typedef struct {
     TipoMovimento tipo;

@@ -29,7 +29,7 @@ def trocar(porta, partes):
 def testar(porta, pid):
     """Confere protocolo e sinaliza somente o servidor cujo pid o teste criou."""
     status, corpo = trocar(porta, [b"GET /api/", b"resumo HTTP/1.1\r\nHost: localhost\r\n", b"\r\n"])
-    assert status == 200 and corpo["total_vendas"] == 3
+    assert status == 200 and corpo["total_vendas"] == 4
     pedidos = [
         (b"GET / HTTP/9\r\n\r\n", 400),
         (b"POST /api/produtos HTTP/1.1\r\nContent-Length: 99999\r\n\r\n", 413),

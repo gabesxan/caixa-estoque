@@ -33,6 +33,7 @@ void view_produto(Texto *texto, const Produto *produto)
     texto_formatar(texto, ",\"estoque_minimo\":%d,\"estoque_baixo\":%s",
                    produto->estoque_minimo, produto_estoque_baixo(produto) ? "true" : "false");
     texto_formatar(texto, ",\"custo_centavos\":%d", produto->custo_centavos);
+    texto_formatar(texto, ",\"restrito_idade\":%s", produto->restrito_idade ? "true" : "false");
     /* Margem em PONTOS-BASE (1 bp = 0,01%): 4250 significa 42,50%.
      * Fórmula: (preço - custo) x 10000 / preço. Sem custo informado a margem é
      * null, porque calcular com custo 0 daria 100% e enganaria quem lê.
@@ -61,11 +62,24 @@ void view_carrinho(Texto *texto, const Carrinho *carrinho)
         const Produto *produto = item->produto; /* Endereço emprestado do estoque. */
         identidade(texto, produto->codigo, produto->nome, produto->preco_centavos, item->quantidade);
         /* (long long) antes da multiplicação: preço x quantidade pode passar de int. */
-        texto_formatar(texto, ",\"subtotal_centavos\":%lld,\"disponivel\":%d}",
+        texto_formatar(texto, ",\"subtotal_centavos\":%lld,\"disponivel\":%d",
                        (long long)produto->preco_centavos * item->quantidade, produto->quantidade);
+        /* restrito_idade vem do PRODUTO; liberado vem do ITEM (conferência desta compra).
+         * Item livre sempre mostra liberado=false: não há nada a liberar. */
+        texto_formatar(texto, ",\"restrito_idade\":%s,\"liberado\":%s}",
+                       produto->restrito_idade ? "true" : "false",
+                       produto->restrito_idade && item->liberado ? "true" : "false");
     }
-    texto_formatar(texto, "],\"total_centavos\":%d,\"total_unidades\":%d}",
-                   carrinho_total_centavos(carrinho), carrinho_total_unidades(carrinho));
+    texto_formatar(texto, "],\"total_centavos\":%d,\"total_unidades\":%d,\"pendente_atendente\":%s",
+                   carrinho_total_centavos(carrinho), carrinho_total_unidades(carrinho),
+                   carrinho_pendente_atendente(carrinho) ? "true" : "false");
+    /* Sem chamado aberto, "atendimento" é null; com chamado, o único estado é "chamado". */
+    const char *motivo = chamado_texto(carrinho->chamado);
+    if (motivo == NULL) {
+        texto_anexar(texto, ",\"atendimento\":null}");
+    } else {
+        texto_formatar(texto, ",\"atendimento\":{\"motivo\":\"%s\",\"estado\":\"chamado\"}}", motivo);
+    }
 }
 
 /* Escreve uma venda já fechada: forma, itens, valores e o troco separado em
@@ -195,6 +209,7 @@ void view_erro(Resposta *resposta, Resultado resultado)
     case RES_PAGAMENTO_PENDENTE: status = 409; codigo = "PAGAMENTO_PENDENTE"; break;
     case RES_SEM_PAGAMENTO_PENDENTE: status = 409; codigo = "SEM_PAGAMENTO_PENDENTE"; break;
     case RES_EAN_INVALIDO: status = 400; codigo = "EAN_INVALIDO"; break;
+    case RES_AGUARDANDO_ATENDENTE: status = 409; codigo = "AGUARDANDO_ATENDENTE"; break;
     case RES_SEM_MEMORIA: default: status = 500; codigo = "SEM_MEMORIA"; break;
     }
     view_erro_http(resposta, status, codigo, resultado_mensagem(resultado));

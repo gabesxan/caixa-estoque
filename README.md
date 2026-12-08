@@ -13,8 +13,13 @@ Projeto didático para a disciplina de **Estrutura de Dados**: um totem de autoa
 | Documento | O que explica |
 |---|---|
 | [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md) | Cada estrutura de dados, onde está no código, por que foi usada e o custo das operações, com diagramas |
-| [docs/fluxogramas.md](docs/fluxogramas.md) | Arquitetura MVC, caminho de uma requisição, fluxo do totem, finalização da compra, fluxo do estoque e ciclo de memória |
-| [docs/contrato-api.md](docs/contrato-api.md) | Todas as rotas, formatos de entrada e saída e códigos de erro |
+| [docs/fluxogramas.md](docs/fluxogramas.md) | Arquitetura MVC, requisição, totem, finalização da compra, estoque, ciclo de memória, pagamento com estados, +18 e atendente, inventário e gravação em disco |
+| [docs/contrato-api.md](docs/contrato-api.md) | Rotas da primeira versão, formatos de entrada e saída e códigos de erro |
+| [docs/contrato-api-v2-caixa.md](docs/contrato-api-v2-caixa.md) | Rotas novas do caixa: pagamento com estados e atendente/+18 |
+| [docs/contrato-api-v3-estoque.md](docs/contrato-api-v3-estoque.md) | Rotas novas do estoque: saída com motivo e inventário |
+| [docs/persistencia-c2.md](docs/persistencia-c2.md) | Como vendas e movimentações são gravadas em disco e o aviso de falha |
+| [docs/dados-demo.md](docs/dados-demo.md) | Base de demonstração com 65 produtos reais (EAN do Open Food Facts) |
+| [docs/acessibilidade.md](docs/acessibilidade.md) | O que foi feito e testado de acessibilidade |
 | [docs/execucao-api.md](docs/execucao-api.md) | Como compilar, rodar e testar a API; limites do servidor |
 | [docs/direcao-visual.md](docs/direcao-visual.md) | Identidade visual (cores, fontes, tom dos textos, animações) |
 | [docs/telas.md](docs/telas.md) | Galeria com todas as telas |
@@ -37,7 +42,17 @@ npm run dev                  # abre em http://localhost:5173
 - **Totem:** `http://localhost:5173/`
 - **Gerente (estoque):** `http://localhost:5173/gerente` (ou o botão "Gerente" no canto do totem)
 
-Pare a API com `Ctrl+C`: ela salva o estoque em `api/data/produtos.csv` e libera toda a memória antes de sair.
+Pare a API com `Ctrl+C`: ela salva o estoque em `api/data/produtos.csv` e libera toda a memória antes de sair. As vendas ficam em `api/data/produtos.csv.vendas.csv` e as movimentações em `api/data/produtos.csv.movimentos.csv`.
+
+**Demonstração com produtos reais** (Coca-Cola, Nescau, Heineken etc.):
+
+```sh
+make -C api all
+cp api/data/produtos-demo.csv /tmp/produtos-demo.csv
+./api/build/caixa-api 8080 /tmp/produtos-demo.csv
+```
+
+Códigos para testar estão em [docs/dados-demo.md](docs/dados-demo.md) (ex.: Coca-Cola 2L `7894900011517`, Heineken 350ml `7896045523412`, que é +18).
 
 > Dica: para não alterar o arquivo de exemplo do repositório, rode com uma cópia:
 > `cp api/data/produtos.csv /tmp/produtos.csv && ./api/build/caixa-api 8080 /tmp/produtos.csv`
@@ -97,21 +112,31 @@ Mais detalhes e diagramas em [docs/fluxogramas.md](docs/fluxogramas.md).
 ### Caixa de autoatendimento (totem)
 - Tela inicial "Bora passar as compras?".
 - Passar produto pelo código (campo grande + teclado numérico na tela) ou pela busca por nome com sugestões.
+- **Conferência do código de barras:** códigos EAN-8 e EAN-13 têm o dígito verificador conferido ("Código inválido" se não bater); outros códigos internos aceitam de 1 a 31 letras e números.
 - Cupom com os itens, quantidade (+ / −), remover item, total e botão Pagar sempre visíveis.
 - Impede passar mais unidades do que há em estoque ("Esgotado na prateleira") e avisa código inexistente.
 - Cancelar a compra.
-- Pagamento em **dinheiro** (com valor recebido, troco e troco separado em cédulas e moedas), **cartão** ou **Pix**.
+- **Pagamento em dinheiro** com valor recebido, troco e troco separado em cédulas e moedas (algoritmo guloso).
+- **Pagamento simulado com estados (cartão e Pix):** pendente → aprovado ou recusado; dá para tentar de novo, trocar a forma ou desistir. Com pagamento pendente o cupom fica travado. Não há banco nem Pix real.
+- **Chamar atendente** (ajuda ou conferência de idade).
+- **Produtos +18** (ex.: cervejas): bloqueiam o pagamento até o atendente liberar. Item +18 passado depois da liberação volta a bloquear.
+- **Acessibilidade básica:** navegação por teclado com foco visível, avisos lidos por leitor de tela (`aria-live`), botões com nome, contraste conferido com axe-core e respeito a "reduzir movimento".
 - Recibo da compra e volta ao início.
 
 ### Estoque (gerente)
-- Resumo: total de produtos, produtos com estoque baixo, valor em estoque, número de vendas e faturamento, com gráfico.
-- Lista de produtos com busca por nome ou código e filtro "só estoque baixo".
-- Cadastrar, editar (nome, preço, estoque mínimo) e remover produto (bloqueado se estiver num carrinho aberto).
-- Entrada e saída de mercadoria.
-- Histórico das últimas 50 movimentações e das últimas vendas.
-- Estoque salvo em arquivo CSV.
+- Resumo: total de produtos, produtos com estoque baixo, valor em estoque a preço de venda e **a preço de custo**, produtos sem custo, número de vendas e faturamento, com gráfico.
+- Lista de produtos com busca por nome ou código, filtro "só estoque baixo", **custo médio e margem** de cada produto.
+- Cadastrar, editar (nome, preço, custo, estoque mínimo, **marcar como +18**) e remover produto (bloqueado se estiver num carrinho aberto).
+- **Entrada com custo:** o custo médio é recalculado pela média ponderada (o que tinha × custo antigo + o que entrou × custo novo).
+- **Saída com motivo obrigatório:** avaria, vencimento, uso interno ou outro, com observação opcional.
+- **Inventário:** contar vários produtos de uma vez; a API confere tudo antes e só depois ajusta (nada muda se um item estiver errado). Mostra saldo anterior, contagem e diferença, com motivo (erro de contagem, perda não registrada, avaria, outro).
+- Histórico das últimas 50 movimentações (entradas, saídas, vendas, inventário, cancelamentos, atendente) com motivo e saldos, e das últimas vendas.
+- **Tudo salvo em disco:** estoque em CSV; vendas e movimentações em arquivos que só recebem linhas no fim (append). Se a gravação falhar, a operação vale, aparece um aviso e a API tenta de novo depois.
+- **Base de demonstração** com 65 produtos reais (EAN conferidos no Open Food Facts), incluindo 5 cervejas +18.
 
 ## Limites conhecidos (de propósito, para manter simples)
 - Um carrinho só (um totem) e servidor de uma thread.
-- Vendas e movimentações ficam só na memória; somem ao reiniciar a API. O estoque é salvo em CSV.
+- A gravação em três arquivos não é uma transação: numa queda no meio, um arquivo pode ficar atualizado e outro não (detalhes em [docs/persistencia-c2.md](docs/persistencia-c2.md)).
+- Pagamento com cartão/Pix e liberação do atendente são **simulação**: não há banco, Pix real, login nem conferência de documento.
+- O estado do pagamento não é salvo; se a API reiniciar com um pagamento pendente, ele some (a venda não aconteceu).
 - A API escuta só em `127.0.0.1` e não tem login.

@@ -165,3 +165,81 @@ flowchart TD
 ```
 
 ![Ciclo de vida da API (memória)](imagens/diagramas/fluxo-06-ciclo-vida-api.png)
+
+## 7. Pagamento simulado com estados (cartão e Pix)
+
+Arquivo: `api/src/model/pagamento.c`. Dinheiro não passa por aqui: finaliza direto. Só o estado **PENDENTE** trava o cupom.
+
+```mermaid
+stateDiagram-v2
+    [*] --> NENHUM
+    NENHUM --> PENDENTE: pagar com cartão ou Pix
+    PENDENTE --> NENHUM: aprovado (caixa_finalizar cria a venda)
+    PENDENTE --> RECUSADO: recusado ou falha ao finalizar
+    RECUSADO --> PENDENTE: tentar de novo
+    PENDENTE --> NENHUM: desistir (itens continuam no cupom)
+    RECUSADO --> NENHUM: desistir
+    note right of PENDENTE: incluir, alterar, remover ou cancelar → 409 PAGAMENTO_PENDENTE
+```
+
+![Pagamento simulado com estados](imagens/diagramas/fluxo-07-pagamento-estados.png)
+
+## 8. Produto +18 e atendente
+
+A regra mora no model (`caixa_finalizar` e `pagamento_solicitar`), então vale para dinheiro, cartão e Pix.
+
+```mermaid
+flowchart TD
+    A([passa o produto]) --> B{"produto tem<br/>restrito_idade?"}
+    B -- não --> C[entra no cupom liberado]
+    B -- sim --> D["entra no cupom com<br/>liberado = false"]
+    D --> E["totem mostra: chame o atendente"]
+    E --> F["POST /api/atendente/chamar<br/>motivo=idade"]
+    F --> G["atendente confere o documento<br/>POST /api/atendente/liberar"]
+    G --> H["todos os itens +18 atuais<br/>ficam liberados"]
+    C --> P{"Pagar?"}
+    H --> P
+    D -.->|tentar pagar sem liberar| X["409 AGUARDANDO_ATENDENTE"]
+    P --> OK(["segue para o pagamento"])
+    H -.->|novo item +18 depois| D
+```
+
+![Produto +18 e atendente](imagens/diagramas/fluxo-08-atendente-18.png)
+
+## 9. Inventário — validar tudo, depois aplicar
+
+Arquivo: `api/src/model/inventario.c`. Se **um** item estiver errado, **nada** muda no estoque.
+
+```mermaid
+flowchart TD
+    S(["POST /api/inventario<br/>contagens=cod:qtd,cod:qtd…<br/>motivo, observacao"]) --> P0{"pagamento<br/>pendente?"}
+    P0 -- sim --> E409["409 PAGAMENTO_PENDENTE"]
+    P0 -- não --> P1["inventario_preparar:<br/>lê cada par e procura o nó do estoque"]
+    P1 --> V{"todos válidos?<br/>(existe, sem repetido,<br/>contagem 0..máximo, até 100 itens)"}
+    V -- não --> L["libera o vetor<br/>400 INVALIDO ou 404"]
+    L --> N([estoque sem nenhuma mudança])
+    V -- sim --> R["reserva espaço para os eventos"]
+    R --> A["inventario_aplicar:<br/>quantidade = contagem em cada nó"]
+    A --> M["registra um movimento por item<br/>com diferença ≠ 0 (saldo anterior → novo)"]
+    M --> G["grava estoque e movimentos"]
+    G --> F([200: itens com anterior, contagem e diferença])
+```
+
+![Inventário — validar tudo, depois aplicar](imagens/diagramas/fluxo-09-inventario.png)
+
+## 10. Gravação em disco depois de uma venda
+
+Arquivo: `api/src/model/historico.c`. A memória é a fonte da verdade; o disco é uma cópia.
+
+```mermaid
+flowchart TD
+    S([venda concluída na memória]) --> V["append em produtos.csv.vendas.csv"]
+    V --> E["regrava produtos.csv<br/>(arquivo temporário + rename)"]
+    E --> M["append em produtos.csv.movimentos.csv"]
+    M --> Q{"as três gravações<br/>deram certo?"}
+    Q -- sim --> OK(["resposta normal<br/>gravacao_ok = true"])
+    Q -- não --> AV(["a venda continua valendo<br/>resposta traz 'aviso'<br/>gravacao_ok = false"])
+    AV --> T["próxima operação ou Ctrl+C<br/>tenta gravar as pendências de novo"]
+```
+
+![Gravação em disco depois de uma venda](imagens/diagramas/fluxo-10-gravacao.png)

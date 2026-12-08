@@ -12,6 +12,10 @@ Este documento explica, para quem estuda Estrutura de Dados, **onde** e **por qu
 | **Vetor que cresce** com `realloc` (dobra a capacidade) | `view/texto.c` (`Texto`) | Montar a resposta JSON sem saber o tamanho antes | anexar O(1) amortizado |
 | **Ponteiro para função** | `model/produto.h` (`FiltroProduto`) e `http/roteador.c` | Filtros de busca e tabela de rotas da API | — |
 | **Algoritmo guloso** | `model/venda.c` (`troco_decompor`) | Troco com o menor número de cédulas e moedas | O(k), k = 13 valores |
+| **Vetor de ponteiros para nós** (malloc) | `model/inventario.c` (`Inventario`) | Validar todas as contagens antes de mudar o estoque | preparar O(k·n), aplicar O(k) |
+| **Máquina de estados** (`enum`) | `model/pagamento.c` (`Pagamento`) | Pagamento de cartão/Pix: nenhum, pendente, recusado | cada transição O(1) |
+| **Vetor que cresce** de eventos pendentes | `model/historico.c` (`Historico.pendentes`) | Guardar o que ainda não foi gravado no disco | registrar O(1) amortizado |
+| **Média ponderada** em inteiros | `model/produto.c` (`custo_medio_ponderado`) | Custo médio de cada produto após uma entrada | O(1) |
 
 ## 1. Lista encadeada ordenada — o estoque
 
@@ -146,3 +150,59 @@ flowchart TD
 ## 8. Dinheiro em centavos
 
 Todos os valores são `int` em centavos (`R$ 4,99` = `499`). `float` não representa 0,1 exatamente, e somas de preços acumulariam erro. Somas grandes usam `long long` e são checadas contra `INT_MAX`, porque estouro de `int` com sinal é comportamento indefinido em C.
+
+## 9. Inventário: vetor de ponteiros para nós do estoque
+
+```c
+typedef struct {
+    Produto *produto;     /* nó do estoque (emprestado, não liberamos) */
+    int contagem;         /* quantidade contada na prateleira          */
+    int saldo_anterior;   /* quantidade do sistema antes do ajuste     */
+} ItemInventario;
+
+typedef struct {
+    ItemInventario *itens; /* vetor com malloc; NULL quando vazio */
+    int quantidade;
+} Inventario;
+```
+
+Igual ao carrinho, cada item **aponta** para o nó da lista do estoque, sem copiar o produto. O trabalho é feito em dois passos:
+
+1. `inventario_preparar` lê o texto `codigo:contagem,...`, procura cada nó e preenche o vetor. Se qualquer item falhar, libera o vetor e devolve o erro: **o estoque não mudou**.
+2. `inventario_aplicar` só roda depois que tudo deu certo e troca as quantidades pelos ponteiros. Esse passo não falha.
+
+Para achar código **repetido**, o programa compara o **endereço** do nó (`itens[i].produto == itens[j].produto`): dois itens com o mesmo endereço são o mesmo produto.
+
+```mermaid
+flowchart LR
+    V0["itens[0]<br/>contagem 7<br/>anterior 10"] -- produto --> A1[("nó A1")]
+    V1["itens[1]<br/>contagem 5<br/>anterior 5"] -- produto --> B2[("nó B2")]
+    V2["itens[2]<br/>contagem 4<br/>anterior 0"] -- produto --> C3[("nó C3")]
+    A1 --> B2 --> C3 --> NULL([NULL])
+```
+
+![Inventário: vetor de ponteiros para nós](imagens/diagramas/ed-08-inventario-vetor.png)
+
+## 10. Máquina de estados do pagamento
+
+O estado é um `enum` (`PAGAMENTO_NENHUM`, `PAGAMENTO_PENDENTE`, `PAGAMENTO_RECUSADO`) dentro de `Pagamento`. Cada função só aceita a transição permitida a partir do estado atual e devolve um `Resultado` de erro nos outros casos, sem mudar nada. O diagrama está em [fluxogramas.md, seção 7](fluxogramas.md#7-pagamento-simulado-com-estados-cartão-e-pix).
+
+A aprovação recebe `const Venda **venda_criada`: um **ponteiro para ponteiro**, para a função devolver ao controller o endereço da venda que acabou de empilhar.
+
+## 11. Histórico em disco: vetor de pendências + arquivos append
+
+A fila circular (seção 4) guarda só as **últimas 50** para mostrar na tela. Para não perder nada que ainda precisa ir ao disco, `Historico` tem um vetor próprio, `pendentes`, que cresce com `realloc`.
+
+- **Reservar antes de mudar:** antes de uma operação, `historico_reservar` garante espaço para os eventos. Se faltar memória, a operação é recusada **antes** de alterar o estoque.
+- **Append:** vendas e movimentos são acrescentados no fim do arquivo. Só depois de `fflush`, `ferror` e `fclose` darem certo o vetor de pendências é esvaziado.
+- **Ao ligar:** as vendas completas do arquivo voltam para a pilha e os últimos 50 movimentos voltam para a fila.
+
+## 12. Custo médio ponderado
+
+Quando entra mercadoria com custo, o novo custo médio é:
+
+```text
+custo_novo = (qtd_antes × custo_antes + qtd_entrada × custo_entrada) / (qtd_antes + qtd_entrada)
+```
+
+Tudo em centavos inteiros, com a soma em `long long` e arredondamento para o inteiro mais próximo (meio para cima). Exemplo: 10 unidades a R$ 2,00 + 10 a R$ 3,00 → custo médio R$ 2,50. Custo `0` significa "não informado" e não altera a média. A margem sai em pontos-base: `(preço − custo) × 10000 / preço` (4250 = 42,50%).

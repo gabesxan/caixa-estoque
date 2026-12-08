@@ -37,3 +37,36 @@ Tudo integrado na branch `feature/integracao`. Sem remoto e sem push.
 - Totais acima de `INT_MAX` são recusados com `INVALIDO` (estouro de `int` com sinal é comportamento indefinido em C).
 - Falha ao gravar o CSV não desfaz a operação: a memória é a fonte da verdade; aviso em stderr e nova tentativa na próxima gravação e no encerramento.
 - Porta: argumento > variável `PORTA` > 8080. Arquivo: argumento > `data/produtos.csv`. Limites de 8 KiB e timeout de 3 s por conexão.
+
+## Versão 2 — pesquisa do Crivo (2026-12-07)
+
+Gabriel pediu o que faltava para um caixa bom (pesquisa do Crivo) e uma base com EAN de produtos reais. Escolhas dele: **os 5 itens do Crivo** no caixa e **inventário + motivos + custo** no estoque.
+
+| # | Fatia | Dono | Revisão | Status |
+|---|---|---|---|---|
+| J4 | Base de demonstração com 60 EAN reais (Open Food Facts) | Junim | QA → CTO | feito |
+| C1 | Dígito verificador EAN-8/EAN-13 | Back-end | QA → CTO | feito |
+| C2 | Vendas e movimentações salvas em disco + aviso de gravação | Back-end | QA → CTO | feito |
+| C3 | Atendente e produto +18 (API) | Back-end | QA → CTO | feito |
+| C4 | Pagamento simulado com estados (API) | Back-end | QA → CTO | feito |
+| C5 | Acessibilidade básica | Front-end | CMO + QA → CTO | feito |
+| C34-web | Telas de atendente, +18 e pagamento com estados | Front-end | CMO + QA → CTO | feito |
+| E3 | Custo médio ponderado e margem (API) | Back-end | QA → CTO | feito |
+| W2/W3 | Telas de custo, margem e aviso de gravação | Front-end | CMO + QA → CTO | feito |
+| E12-api | Saída com motivo e inventário (API) | Back-end | QA → CTO | feito |
+| E12-web | Telas de saída com motivo e inventário | Front-end | CMO + QA → CTO | feito |
+| J5 | 5 cervejas +18 na base de demonstração | Junim | CTO | feito |
+| D3 | Documentação v2 (README, fluxogramas 7–10, estruturas 9–12, telas) e diagramas PNG | CTO | — | feito |
+
+Tudo integrado na branch `feature/v2-final`. Sem remoto e sem push.
+
+### Decisões da versão 2
+| Decisão | Motivo | Alternativa descartada |
+|---|---|---|
+| Pagamento de cartão/Pix como máquina de estados simulada | Mostra estados e transições sem depender de banco real | Integração com maquininha ou Pix real |
+| Regra do +18 no model, não na tela | Vale para todas as formas de pagamento e não dá para contornar pelo front | Bloqueio só no React |
+| Inventário em dois passos (validar tudo, depois aplicar) | Nunca deixa meio inventário aplicado | Aplicar item a item e desfazer em erro |
+| Vendas e movimentos em arquivos append; falha de gravação não desfaz a operação | A memória é a fonte da verdade; o caixa não trava por disco | Banco de dados (SQLite) ou transação entre arquivos |
+| Valor do estoque continua a preço de venda; custo vem em campo separado | Não quebra quem já usava o resumo | Trocar o significado do campo |
+
+Riscos aceitos: gravação em três arquivos não é atômica; estado do pagamento some num reinício; atendente sem login (simulação).

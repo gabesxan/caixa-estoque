@@ -44,3 +44,50 @@ A API recusa (409 `EM_USO`) para não deixar o item do carrinho apontando para m
 
 ### Movimentações
 ![Histórico de movimentações](imagens/f2-gerente-movimentacoes-1366.png)
+
+## Melhorias do caixa (versão 2)
+
+### Produto +18 e atendente
+| 1. Item +18 bloqueia o pagamento | 2. Atendente chamado (conferência +18) | 3. Item liberado, botão Pagar volta |
+|---|---|---|
+| ![Item +18 aguardando conferência](imagens/f6-conferencia-1366.png) | ![Atendente a caminho, motivo conferência +18](imagens/f6-atendente-idade-1366.png) | ![Item +18 liberado](imagens/f6-liberado-1366.png) |
+
+### Pedir ajuda ao atendente
+![Atendente a caminho, motivo ajuda no caixa](imagens/f6-ajuda-1366.png)
+
+### Pagamento simulado com estados
+| Escolha da forma | Cartão pendente | Pix pendente |
+|---|---|---|
+| ![Escolha da forma de pagamento](imagens/f6-pagamento-1366.png) | ![Cartão aguardando](imagens/f6-cartao-pendente-1366.png) | ![Pix aguardando](imagens/f6-pix-pendente-1366.png) |
+
+| Pagamento recusado | Recibo |
+|---|---|
+| ![Pagamento recusado](imagens/f6-recusado-1366.png) | ![Recibo depois da aprovação](imagens/f6-recibo-1366.png) |
+
+### Foco visível (acessibilidade)
+| Totem | Gerente | Janela |
+|---|---|---|
+| ![Foco no totem](imagens/f5-foco-totem-caixa-1366.png) | ![Foco na tabela](imagens/f5-foco-gerente-produtos-1366.png) | ![Foco na janela](imagens/f5-foco-gerente-dialog-1366.png) |
+
+## Melhorias do estoque (versão 2)
+
+### Resumo com custo e aviso de gravação
+| Resumo | Aviso de falha ao gravar |
+|---|---|
+| ![Resumo com valor a preço de custo](imagens/f7-resumo-1366.png) | ![Aviso de gravação](imagens/f7-aviso-gravacao-1366.png) |
+
+### Produtos com custo e margem, entrada com custo
+| Produtos | Entrada |
+|---|---|
+| ![Tabela com custo e margem](imagens/f7-produtos-1366.png) | ![Entrada com custo](imagens/f7-entrada-1366.png) |
+
+### Saída com motivo
+![Janela de saída com motivo](imagens/f9-saida-dialog-1366.png)
+
+### Inventário
+| Contagem | Resultado |
+|---|---|
+| ![Tela de inventário](imagens/f9-inventario-1366.png) | ![Resultado do inventário](imagens/f9-inventario-resultado-1366.png) |
+
+### Movimentações com motivo e saldos
+![Movimentações com motivo e saldos](imagens/f9-movimentacoes-1366.png)

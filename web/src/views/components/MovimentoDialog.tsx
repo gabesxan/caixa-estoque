@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Dialog } from '@radix-ui/themes'
 import type { Produto } from '../../models/contrato'
-import { validarQuantidadeMovimento } from '../../models/estoque'
+import { validarCustoOpcional, validarQuantidadeMovimento } from '../../models/estoque'
 import type { ResultadoAcaoEstoque } from '../../controllers/useEstoque'
 import { MaterialIcon } from './MaterialIcon'
 
@@ -20,6 +20,7 @@ interface MovimentoDialogProps {
     tipo: 'entrada' | 'saida',
     codigo: string,
     quantidade: number,
+    custoCentavos?: number,
   ) => Promise<ResultadoAcaoEstoque>
 }
 
@@ -29,11 +30,13 @@ export function MovimentoDialog({
   onFechar,
   onConfirmar,
 }: MovimentoDialogProps) {
+  const [custoReais, setCustoReais] = useState('')
   const [quantidadeTexto, setQuantidadeTexto] = useState('1')
   const [erroLocal, setErroLocal] = useState<string | null>(null)
 
   useEffect(() => {
     if (acao) {
+      setCustoReais('')
       setQuantidadeTexto('1')
       setErroLocal(null)
     }
@@ -47,7 +50,17 @@ export function MovimentoDialog({
       setErroLocal(validacao.erro)
       return
     }
-    const res = await onConfirmar(acao.tipo, acao.produto.codigo, validacao.dados)
+    const custo = validarCustoOpcional(acao.tipo === 'entrada' ? custoReais : '')
+    if (!custo.ok) {
+      setErroLocal(custo.erro)
+      return
+    }
+    const res = await onConfirmar(
+      acao.tipo,
+      acao.produto.codigo,
+      validacao.dados,
+      custo.dados,
+    )
     if (res.ok) {
       onFechar()
     } else if (res.erro) {
@@ -100,6 +113,24 @@ export function MovimentoDialog({
             />
           </div>
 
+          {acao?.tipo === 'entrada' && (
+            <div className="campo-grupo">
+              <label htmlFor="entrada-custo">Custo desta entrada (R$)</label>
+              <input
+                id="entrada-custo"
+                className="campo-input-gerente mono-num"
+                placeholder="Opcional"
+                inputMode="decimal"
+                aria-describedby="entrada-custo-ajuda"
+                value={custoReais}
+                onChange={(e) => setCustoReais(e.target.value)}
+                disabled={salvando}
+              />
+              <small id="entrada-custo-ajuda">
+                Se preencher, atualiza o custo do produto.
+              </small>
+            </div>
+          )}
           <div className="dialog-rodape">
             <Dialog.Close>
               <button type="button" className="btn-secundario" disabled={salvando}>

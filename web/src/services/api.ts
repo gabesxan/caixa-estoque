@@ -113,6 +113,7 @@ export function criarProduto(dados: DadosCadastroProduto): Promise<Produto> {
     opcoesFormulario('POST', {
       codigo: dados.codigo,
       nome: dados.nome,
+      custo_centavos: dados.custo_centavos,
       preco_centavos: dados.preco_centavos,
       quantidade: dados.quantidade,
       estoque_minimo: dados.estoque_minimo,
@@ -128,6 +129,7 @@ export function atualizarProduto(
     `/produtos/${encodeURIComponent(codigo)}`,
     opcoesFormulario('PUT', {
       nome: dados.nome,
+      custo_centavos: dados.custo_centavos,
       preco_centavos: dados.preco_centavos,
       estoque_minimo: dados.estoque_minimo,
     }),
@@ -143,10 +145,11 @@ export function removerProduto(codigo: string): Promise<MensagemApi> {
 export function registrarEntradaEstoque(
   codigo: string,
   quantidade: number,
+  custoCentavos?: number,
 ): Promise<Produto> {
   return requisitar<Produto>(
     `/produtos/${encodeURIComponent(codigo)}/entrada`,
-    opcoesFormulario('POST', { quantidade }),
+    opcoesFormulario('POST', { quantidade, custo_centavos: custoCentavos }),
   )
 }
 

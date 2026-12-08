@@ -5,7 +5,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useEstoque } from '../../controllers/useEstoque'
 import type { Produto, TipoMovimento } from '../../models/contrato'
-import { descreverTipoMovimento } from '../../models/estoque'
+import { formatarMargemBruta, descreverTipoMovimento } from '../../models/estoque'
 import {
   formatarCentavos,
   formatarDataUnix,
@@ -250,6 +250,7 @@ export function GerentePage() {
                       <th>Código</th>
                       <th>Produto</th>
                       <th>Preço</th>
+                      <th>Margem bruta</th>
                       <th>Estoque</th>
                       <th>Ações</th>
                     </tr>
@@ -271,6 +272,9 @@ export function GerentePage() {
                         </td>
                         <td className="mono-num" style={{ fontWeight: 700 }}>
                           {formatarCentavos(produto.preco_centavos)}
+                        </td>
+                        <td className="mono-num">
+                          {formatarMargemBruta(produto.margem_bp)}
                         </td>
                         <td className="mono-num">
                           <strong>{produto.quantidade}</strong>{' '}
@@ -449,9 +453,9 @@ export function GerentePage() {
           setAcaoMovimento(null)
           restaurarFocoDialog()
         }}
-        onConfirmar={(tipo, codigo, qtd) =>
+        onConfirmar={(tipo, codigo, qtd, custo) =>
           tipo === 'entrada'
-            ? estoque.darEntrada(codigo, qtd)
+            ? estoque.darEntrada(codigo, qtd, custo)
             : estoque.darSaida(codigo, qtd)
         }
       />

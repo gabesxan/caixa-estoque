@@ -415,142 +415,10 @@ flowchart LR
     V3 --- IT("itens[0..n-1]<br/>(vetor copiado com malloc)")
 ```
 
-### 7. Movimentações (fila circular) e gravação em disco
-`api/src/model/movimentacao.c` mantém as últimas 50 operações em uma **fila circular em vetor fixo** (`Movimento itens[50]`), sem `malloc`. `fila_adicionar` calcula `(inicio + quantidade) % 50`; quando enche, sobrescreve a mais antiga e avança `inicio` em `O(1)`. `fila_obter_recente` lê da mais nova para a mais antiga devolvendo um ponteiro `const Movimento *` emprestado para dentro do vetor. Para não perder eventos no disco, `api/src/model/historico.c` mantém um vetor dinâmico `pendentes` (`realloc`) reservado **antes** da mutação (`historico_reservar`) e gravado em modo append (invertendo a pilha com `const Venda **ordem`).
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart LR
-    subgraph vet["Fila circular (exemplo com 5 posições)"]
-      direction LR
-      p0("0: E") --- p1("1: F") --- p2("2: B ← inicio") --- p3("3: C") --- p4("4: D")
-    end
-```
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart TD
-    S(["venda concluída na memória"]) --> V("append em produtos.csv.vendas.csv")
-    V --> E("regrava produtos.csv<br/>(arquivo temporário + rename)")
-    E --> M("append em produtos.csv.movimentos.csv")
-    M --> Q{"as três gravações<br/>deram certo?"}
-    Q -- sim --> OK(["resposta normal<br/>gravacao_ok = true"])
-    Q -- não --> AV(["a venda continua valendo<br/>resposta traz 'aviso'<br/>gravacao_ok = false"])
-    AV --> T("próxima operação ou Ctrl+C<br/>tenta gravar as pendências de novo")
-
-    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
-    class AV alerta
-```
-
-### 8. Remover produto (`Produto **elo` e `carrinho_contem`)
-Como o carrinho guarda ponteiros para nós do estoque, liberar um produto que está no carrinho criaria um **ponteiro pendurado (dangling pointer)**. Por isso `produto_excluir` (`controller_estoque.c`) chama `carrinho_contem` (`carrinho.c`), que compara **endereços** (`item->produto == produto`) e devolve `409 EM_USO` se houver referência ativa. Se ninguém aponta, `estoque_remover` (`produto.c`) usa **ponteiro para ponteiro** (`Produto **elo = &estoque->inicio`) para desligar o primeiro nó ou qualquer nó do meio com `*elo = removido->proximo` e liberar com `free(removido)`.
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart TB
-    subgraph ANTES["Antes — Produto **elo aponta para o campo proximo de Água"]
-        direction LR
-        I1("estoque->inicio") --> A1("Água") --> B1("Café (remover)") --> C1("Pão") --> N1(("NULL"))
-    end
-    subgraph DEPOIS["Depois — *elo = removido->proximo; free(removido)"]
-        direction LR
-        I2("estoque->inicio") --> A2("Água") --> C2("Pão") --> N2(("NULL"))
-    end
-    ANTES --> DEPOIS
-
-    classDef laranja fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
-    classDef neutro fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,color:#16161A
-    class B1 laranja
-    class I1,A1,C1,I2,A2,C2 neutro
-```
-
-### 9. Catálogo, cadastro e filtros (ponteiro para função e `void *`)
-Em `api/src/model/produto.h`, `typedef int (*FiltroProduto)(const Produto *, const void *contexto)` define um **ponteiro para função** com contexto genérico `const void *`. Em `produtos_listar` (`controller_estoque.c`), `filtrar_combinado` combina `filtro_busca` (recebendo o texto da busca como `void *`) e `filtro_estoque_baixo` ou `filtro_todos`, permitindo percorrer a lista uma única vez com `const Produto *` (somente leitura) sem `if` espalhado pelo model. No cadastro, `estoque_inserir` usa os ponteiros `anterior` e `atual` para manter a lista ordenada por código.
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart TD
-    I(["Início — estoque_inserir"]) --> P1("anterior = NULL<br/>atual = estoque->inicio")
-    P1 --> D1{"atual != NULL e<br/>atual->codigo < novo->codigo?"}
-    D1 -- sim --> AV("anterior = atual<br/>atual = atual->proximo") --> D1
-    D1 -- não --> D2{"atual != NULL e<br/>códigos iguais?"}
-    D2 -- sim --> DUP(["RES_DUPLICADO<br/>chamador continua dono"])
-    D2 -- não --> L("novo->proximo = atual")
-    L --> D3{"anterior == NULL?"}
-    D3 -- "sim (início)" --> H("estoque->inicio = novo")
-    D3 -- "não (meio/fim)" --> M("anterior->proximo = novo")
-    H --> T("tamanho++")
-    M --> T
-    T --> OK(["RES_OK"])
-
-    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
-    class DUP alerta
-```
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart TD
-    G(["Área do Gerente"]) --> T{Aba}
-    T --> RS("Resumo<br/>indicadores + gráfico")
-    T --> PR("Produtos<br/>busca + filtro estoque baixo")
-    T --> MV("Movimentações<br/>(fila circular, últimas 50)")
-    T --> VD("Últimas vendas<br/>(pilha, mais recente primeiro)")
-
-    PR --> AC{Ação}
-    AC -- "Novo produto" --> N1{Dados válidos e<br/>código novo?}
-    N1 -- não --> NE("400 INVALIDO / 409 DUPLICADO")
-    N1 -- sim --> N2("estoque_inserir (ordenado)<br/>MOV_CADASTRO + salvar")
-    AC -- "Editar" --> E1("produto_atualizar<br/>(nome, preço, mínimo, custo, +18) + salvar")
-    AC -- "Entrada" --> E2("produto_entrada_com_custo<br/>MOV_ENTRADA + salvar")
-    AC -- "Saída" --> E3{Tem unidades<br/>suficientes?}
-    E3 -- não --> E3N("409 SEM_ESTOQUE")
-    E3 -- sim --> E3S("produto_saida (com motivo)<br/>MOV_SAIDA + salvar")
-    AC -- "Remover" --> D1{"Produto está num<br/>carrinho aberto?<br/>(carrinho_contem)"}
-    D1 -- sim --> D1N("409 EM_USO<br/>(evita ponteiro pendurado)")
-    D1 -- não --> D1S("estoque_remover (Produto **)<br/>MOV_REMOCAO + salvar")
-
-    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
-    class NE,E3N,D1N alerta
-```
-
-### 10. Entrada e saída de mercadoria
-`produto_entrada_com_custo` (`api/src/model/produto.c`) atualiza o saldo direto no nó via `Produto *` e recalcula o custo médio ponderado com `custo_medio_ponderado` (usando `long long` e arredondamento metade para cima). Na saída manual (`produto_retirar` em `controller_estoque.c`), a leitura do campo obrigatório `motivo` é feita por `campo_motivo` (`controller/contexto.c`), que recebe a regra de validação como **ponteiro para função** (`MotivoPermitido`: `motivo_vale_para_saida` ou `motivo_vale_para_inventario`) e devolve o enum pelo **parâmetro de saída** `MotivoMovimento *saida`.
-
-### 11. Inventário (vetor de ponteiros)
-Em `api/src/model/inventario.c`, o ajuste em lote segue o padrão **validar tudo, depois aplicar**. `inventario_preparar` aloca um vetor dinâmico `ItemInventario *itens` (`malloc`), onde cada posição guarda um **ponteiro emprestado** `Produto *produto` para o nó no estoque e detecta códigos repetidos comparando endereços (`lidos[i].produto == produto`). Se qualquer item falhar, dá `free(itens)` e nada no estoque muda. Só depois `inventario_aplicar` percorre o vetor gravando `item->produto->quantidade = item->contagem` e `inventario_liberar` solta o vetor sem tocar nos produtos.
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart LR
-    V0("itens[0]<br/>contagem 7 · ant. 10") -- produto --> A1[("nó A1")]
-    V1("itens[1]<br/>contagem 5 · ant. 5") -- produto --> B2[("nó B2")]
-    V2("itens[2]<br/>contagem 4 · ant. 0") -- produto --> C3[("nó C3")]
-    A1 --> B2 --> C3 --> NULL(("NULL"))
-```
-
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
-flowchart TD
-    S(["POST /api/inventario<br/>contagens=cod:qtd,cod:qtd…<br/>motivo, observacao"]) --> P0{"pagamento<br/>pendente?"}
-    P0 -- sim --> E409("409 PAGAMENTO_PENDENTE")
-    P0 -- não --> P1("inventario_preparar:<br/>lê cada par e procura o nó do estoque")
-    P1 --> V{"todos válidos?<br/>(existe, sem repetido,<br/>contagem 0..máximo, até 100 itens)"}
-    V -- não --> L("libera o vetor<br/>400 INVALIDO ou 404")
-    L --> N(["estoque sem nenhuma mudança"])
-    V -- sim --> R("reserva espaço para os eventos")
-    R --> A("inventario_aplicar:<br/>quantidade = contagem em cada nó")
-    A --> M("registra um movimento por item<br/>com diferença ≠ 0 (saldo anterior → novo)")
-    M --> G("grava estoque e movimentos")
-    G --> F(["200: itens com anterior, contagem e diferença"])
-
-    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
-    class E409,L alerta
-```
-
-### 12. Dinheiro em centavos
+### 7. Dinheiro em centavos
 Todos os preços, custos e totais são `int` em centavos (`R$ 4,99` = `499`), evitando o erro de representação de `float`. Somas acumuladas (`estoque_valor_total`, `pilha_total_vendido`, `total_cabe` em `carrinho.c` e `caixa_finalizar`) usam `long long` e conferem contra `INT_MAX`, porque estouro de `int` com sinal é comportamento indefinido em C. A montagem do JSON usa `Texto` (`api/src/view/texto.c`), um vetor dinâmico que dobra a capacidade com `realloc` (`O(1)` amortizado).
 
-### 13. Ciclo de vida, liberação da memória e caminhos dos ponteiros
+### 8. Ciclo de vida, liberação da memória e caminhos dos ponteiros
 A posse de cada bloco alocado é explícita: o **estoque** é dono dos `Produto`; o **carrinho** é dono só dos `ItemCarrinho` (nunca libera `Produto`); a **pilha** é dona das `Venda` e de seus vetores `itens`; a **fila de clientes** é dona dos `Cliente` até `fila_clientes_chamar` transferir a posse ao chamador; o **inventário** é dono só do vetor temporário `itens`. Em `contexto_liberar` (`controller/contexto.c`) e no fim de `main_cli.c`, a liberação segue sempre a ordem segura: **primeiro** quem guarda ponteiros emprestados (histórico, carrinhos, fila de clientes), **depois** a pilha de vendas e **por último** o estoque.
 
 ```mermaid
@@ -598,6 +466,164 @@ flowchart TB
     class A3,B3,D3,E2 laranja
     class E3 memoria
     class A2,A4,A5,B2,B4,B5,D2,D4 neutro
+```
+
+---
+
+## Desafio extra — área do gerente (estoque)
+
+Além do caixa de autoatendimento, o projeto entrega uma área completa de gestão de estoque (`/gerente`), construída sobre as mesmas estruturas de dados em C.
+
+### Rotas da API do gerente (`api/src/http/roteador.c`)
+
+| Método e rota | Controller | Função |
+|---|---|---|
+| `GET /api/resumo` | `controller_estoque.c` | `resumo_obter` |
+| `GET /api/produtos` (`?busca=`, `?baixo=0\|1`) | `controller_estoque.c` | `produtos_listar` |
+| `GET /api/produtos/:codigo` | `controller_estoque.c` | `produto_obter` |
+| `POST /api/produtos` | `controller_estoque.c` | `produto_cadastrar` |
+| `PUT /api/produtos/:codigo` | `controller_estoque.c` | `produto_editar` |
+| `DELETE /api/produtos/:codigo` | `controller_estoque.c` | `produto_excluir` |
+| `POST /api/produtos/:codigo/entrada` | `controller_estoque.c` | `produto_receber` |
+| `POST /api/produtos/:codigo/saida` | `controller_estoque.c` | `produto_retirar` |
+| `GET /api/movimentacoes` | `controller_estoque.c` | `movimentos_listar` |
+| `POST /api/inventario` | `controller_inventario.c` | `inventario_registrar` |
+
+### 1. Resumo do estoque e vendas
+`resumo_obter` (`controller_estoque.c`) chama `view_resumo` (`view/view_json.c`), que agrega os indicadores sem modificar nenhum dado: `estoque_valor_total` e `estoque_valor_custo` (`model/produto.c`) percorrem a lista ordenada usando `const Produto *` (somente leitura); `pilha_total_vendido` (`model/venda.c`) soma o faturamento percorrendo a pilha por `const Venda *venda = pilha->topo; venda = venda->abaixo`; e o alerta de estoque baixo usa `estoque_contar_baixo` / `produto_estoque_baixo` (mesma regra exposta como `FiltroProduto` em `filtro_estoque_baixo`).
+
+### 2. Produtos: busca, cadastro, edição e remoção segura
+- **Busca e filtros (`produtos_listar`):** em `api/src/model/produto.h`, `typedef int (*FiltroProduto)(const Produto *, const void *contexto)` define um **ponteiro para função** com contexto genérico `const void *`. `filtrar_combinado` (`controller_estoque.c`) combina `filtro_busca` (texto digitado passado via `const void *`) com `filtro_estoque_baixo` ou `filtro_todos`, percorrendo a lista uma única vez com `const Produto *`.
+- **Cadastrar e editar (`produto_cadastrar`, `produto_editar`):** `produto_cadastrar` valida (`produto_validar`), aloca com `produto_criar` (`malloc`) e insere mantendo a ordem por código em `estoque_inserir` (dois ponteiros: `anterior` e `atual`; se recusar, o controller dá `free` no nó). `produto_editar` busca o nó e altera nome, preço, mínimo, custo e +18 **direto no nó** via `Produto *` (`produto_atualizar`, `produto_definir_custo`, `produto_definir_restrito_idade`).
+- **Remover (`produto_excluir`):** antes de liberar, `carrinho_contem` (`model/carrinho.c`) compara **endereços** (`item->produto == produto`) e devolve `409 EM_USO` se o produto estiver em um carrinho aberto (evita **ponteiro pendurado**). Se estiver livre, `estoque_remover` (`model/produto.c`) usa **ponteiro para ponteiro** (`Produto **elo = &estoque->inicio`) para desligar o primeiro nó ou qualquer nó do meio com `*elo = removido->proximo` e liberar com `free(removido)`.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart TD
+    I(["Início — estoque_inserir"]) --> P1("anterior = NULL<br/>atual = estoque->inicio")
+    P1 --> D1{"atual != NULL e<br/>atual->codigo < novo->codigo?"}
+    D1 -- sim --> AV("anterior = atual<br/>atual = atual->proximo") --> D1
+    D1 -- não --> D2{"atual != NULL e<br/>códigos iguais?"}
+    D2 -- sim --> DUP(["RES_DUPLICADO<br/>chamador continua dono"])
+    D2 -- não --> L("novo->proximo = atual")
+    L --> D3{"anterior == NULL?"}
+    D3 -- "sim (início)" --> H("estoque->inicio = novo")
+    D3 -- "não (meio/fim)" --> M("anterior->proximo = novo")
+    H --> T("tamanho++")
+    M --> T
+    T --> OK(["RES_OK"])
+
+    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
+    class DUP alerta
+```
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart TB
+    subgraph ANTES["Antes — Produto **elo aponta para o campo proximo de Água"]
+        direction LR
+        I1("estoque->inicio") --> A1("Água") --> B1("Café (remover)") --> C1("Pão") --> N1(("NULL"))
+    end
+    subgraph DEPOIS["Depois — *elo = removido->proximo; free(removido)"]
+        direction LR
+        I2("estoque->inicio") --> A2("Água") --> C2("Pão") --> N2(("NULL"))
+    end
+    ANTES --> DEPOIS
+
+    classDef laranja fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
+    classDef neutro fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,color:#16161A
+    class B1 laranja
+    class I1,A1,C1,I2,A2,C2 neutro
+```
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart TD
+    G(["Área do Gerente"]) --> T{Aba}
+    T --> RS("Resumo<br/>indicadores + gráfico")
+    T --> PR("Produtos<br/>busca + filtro estoque baixo")
+    T --> MV("Movimentações<br/>(fila circular, últimas 50)")
+    T --> VD("Últimas vendas<br/>(pilha, mais recente primeiro)")
+
+    PR --> AC{Ação}
+    AC -- "Novo produto" --> N1{Dados válidos e<br/>código novo?}
+    N1 -- não --> NE("400 INVALIDO / 409 DUPLICADO")
+    N1 -- sim --> N2("estoque_inserir (ordenado)<br/>MOV_CADASTRO + salvar")
+    AC -- "Editar" --> E1("produto_atualizar<br/>(nome, preço, mínimo, custo, +18) + salvar")
+    AC -- "Entrada" --> E2("produto_entrada_com_custo<br/>MOV_ENTRADA + salvar")
+    AC -- "Saída" --> E3{Tem unidades<br/>suficientes?}
+    E3 -- não --> E3N("409 SEM_ESTOQUE")
+    E3 -- sim --> E3S("produto_saida (com motivo)<br/>MOV_SAIDA + salvar")
+    AC -- "Remover" --> D1{"Produto está num<br/>carrinho aberto?<br/>(carrinho_contem)"}
+    D1 -- sim --> D1N("409 EM_USO<br/>(evita ponteiro pendurado)")
+    D1 -- não --> D1S("estoque_remover (Produto **)<br/>MOV_REMOCAO + salvar")
+
+    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
+    class NE,E3N,D1N alerta
+```
+
+### 3. Entrada com custo médio ponderado e margem em pontos-base
+`produto_receber` (`controller_estoque.c`) chama `produto_entrada_com_custo` (`model/produto.c`), que soma a quantidade direto no nó via `Produto *` e recalcula o custo médio com `custo_medio_ponderado` (soma em `long long` e arredondamento metade para cima; `custo_entrada == 0` preserva o custo anterior). A margem de lucro é calculada em `view_produto` (`view/view_json.c`) em **pontos-base** (`((long long)preco - custo) * 10000LL / preco`, onde `4250` = `42,50%`; quando `custo_centavos == 0`, devolve `null`).
+
+### 4. Saída com motivo
+`produto_retirar` (`controller_estoque.c`) exige `motivo` (`avaria`, `vencimento`, `uso_interno` ou `outro`) e aceita `observacao` opcional. A validação é feita por `campo_motivo` (`controller/contexto.c`), que recebe a regra como **ponteiro para função** (`MotivoPermitido`: `motivo_vale_para_saida` ou `motivo_vale_para_inventario`) e devolve o enum pelo **parâmetro de saída** `MotivoMovimento *saida`; só depois chama `produto_saida` (`model/produto.c`).
+
+### 5. Inventário (vetor de ponteiros — valida tudo, depois aplica)
+Em `api/src/model/inventario.c` e `controller_inventario.c`, `inventario_preparar` aloca um vetor dinâmico `ItemInventario *itens` (`malloc`), onde cada item guarda um **ponteiro emprestado** `ItemInventario.produto` para o nó no estoque e detecta códigos repetidos comparando **endereços** (`lidos[i].produto == produto`). Se qualquer item falhar, `free(itens)` e nada no estoque muda. Só depois `inventario_aplicar` atualiza `item->produto->quantidade = item->contagem` direto no nó e `inventario_liberar` solta o vetor sem tocar nos produtos.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart LR
+    V0("itens[0]<br/>contagem 7 · ant. 10") -- produto --> A1[("nó A1")]
+    V1("itens[1]<br/>contagem 5 · ant. 5") -- produto --> B2[("nó B2")]
+    V2("itens[2]<br/>contagem 4 · ant. 0") -- produto --> C3[("nó C3")]
+    A1 --> B2 --> C3 --> NULL(("NULL"))
+```
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart TD
+    S(["POST /api/inventario<br/>contagens=cod:qtd,cod:qtd…<br/>motivo, observacao"]) --> P0{"pagamento<br/>pendente?"}
+    P0 -- sim --> E409("409 PAGAMENTO_PENDENTE")
+    P0 -- não --> P1("inventario_preparar:<br/>lê cada par e procura o nó do estoque")
+    P1 --> V{"todos válidos?<br/>(existe, sem repetido,<br/>contagem 0..máximo, até 100 itens)"}
+    V -- não --> L("libera o vetor<br/>400 INVALIDO ou 404")
+    L --> N(["estoque sem nenhuma mudança"])
+    V -- sim --> R("reserva espaço para os eventos")
+    R --> A("inventario_aplicar:<br/>quantidade = contagem em cada nó")
+    A --> M("registra um movimento por item<br/>com diferença ≠ 0 (saldo anterior → novo)")
+    M --> G("grava estoque e movimentos")
+    G --> F(["200: itens com anterior, contagem e diferença"])
+
+    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
+    class E409,L alerta
+```
+
+### 6. Movimentações (fila circular de 50) e gravação em disco
+`movimentos_listar` (`controller_estoque.c`) lê a **fila circular em vetor fixo** (`Movimento itens[50]`, `api/src/model/movimentacao.c`), sem `malloc`. `fila_adicionar` calcula `(inicio + quantidade) % 50`; quando enche, sobrescreve a mais antiga e avança `inicio` em `O(1)`. `fila_obter_recente` devolve um ponteiro `const Movimento *` emprestado da mais recente para a mais antiga. Para persistir sem perder eventos, `api/src/model/historico.c` reserva espaço em `pendentes` (`realloc`) antes da mutação (`historico_reservar`) e grava em modo append (invertendo a pilha com `const Venda **ordem`).
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart LR
+    subgraph vet["Fila circular (exemplo com 5 posições)"]
+      direction LR
+      p0("0: E") --- p1("1: F") --- p2("2: B ← inicio") --- p3("3: C") --- p4("4: D")
+    end
+```
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
+flowchart TD
+    S(["venda concluída na memória"]) --> V("append em produtos.csv.vendas.csv")
+    V --> E("regrava produtos.csv<br/>(arquivo temporário + rename)")
+    E --> M("append em produtos.csv.movimentos.csv")
+    M --> Q{"as três gravações<br/>deram certo?"}
+    Q -- sim --> OK(["resposta normal<br/>gravacao_ok = true"])
+    Q -- não --> AV(["a venda continua valendo<br/>resposta traz 'aviso'<br/>gravacao_ok = false"])
+    AV --> T("próxima operação ou Ctrl+C<br/>tenta gravar as pendências de novo")
+
+    classDef alerta fill:#FFEDD5,stroke:#F97316,stroke-width:2px,color:#16161A
+    class AV alerta
 ```
 
 ---

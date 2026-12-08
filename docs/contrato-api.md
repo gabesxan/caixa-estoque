@@ -53,7 +53,8 @@
 
 // Movimento
 { "tipo": "entrada", "codigo": "...", "nome": "...", "quantidade": 10, "data": 1765130000 }
-// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido" | "pagamento_recusado" | "pagamento_desistido" | "atendente_chamado" | "atendente_liberado"
+// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido" | "pagamento_recusado" | "pagamento_desistido" | "atendente_chamado" | "atendente_liberado" | "inventario"
+// E1/E2: todo Movimento também traz "motivo", "observacao", "saldo_anterior" e "saldo_novo" (null quando não se aplicam) — ver contrato-api-v3-estoque.md
 ```
 
 ## Rotas — Estoque
@@ -66,7 +67,8 @@
 | PUT | `/api/produtos/:codigo` | `nome, preco_centavos, estoque_minimo`, opcional `custo_centavos` e `restrito_idade=0\|1` (omitidos = não mudam) | `Produto` |
 | DELETE | `/api/produtos/:codigo` | — | `{"mensagem": "Produto removido"}` (409 EM_USO se está no carrinho) |
 | POST | `/api/produtos/:codigo/entrada` | `quantidade`, opcional `custo_centavos` do lote | `Produto` (custo vira média ponderada: `(qtd_atual×custo_atual + qtd_entrada×custo_entrada) / (qtd_atual + qtd_entrada)`, arredondada metade para cima; se o custo atual for 0 ou não houver estoque anterior, adota o custo da entrada; sem custo na entrada, o custo não muda) |
-| POST | `/api/produtos/:codigo/saida` | `quantidade` | `Produto` |
+| POST | `/api/produtos/:codigo/saida` | `quantidade`, `motivo` obrigatório (`avaria`\|`vencimento`\|`uso_interno`\|`outro`), opcional `observacao` (≤100 bytes, sem `;`/quebra) | `Produto` |
+| POST | `/api/inventario` | `contagens` (`codigo:contagem,...`, 1–100), `motivo` (`erro_contagem`\|`perda_nao_registrada`\|`avaria`\|`outro`), opcional `observacao` | `{"inventario": {...}}` (ver contrato-api-v3-estoque.md) |
 | GET | `/api/movimentacoes` | — | `{"movimentacoes": [Movimento]}` (mais recente primeiro, até 50) |
 | GET | `/api/resumo` | — | `{"total_produtos", "produtos_estoque_baixo", "valor_estoque_centavos", "valor_estoque_custo_centavos", "produtos_sem_custo", "total_vendas", "faturamento_centavos", "gravacao_ok"}` |
 
@@ -91,7 +93,7 @@
 
 Na C4, todo pagamento é de demonstração e toda `Venda` inclui `"demonstracao": true`, inclusive ao listar vendas recuperadas. Estados, trava e formato do pagamento seguem [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C4. O exemplo Pix é texto fixo inválido, sem cobrança real.
 
-C3 — produto +18 e atendente (**simulação, sem login**; detalhes em [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C3): `restrito_idade` é do produto (7ª coluna do CSV; arquivos de 5/6 colunas carregam com 0) e `liberado` é de cada item do carrinho, nunca do produto, para a liberação não passar ao próximo cliente. Pagar em dinheiro, ou pedir cartão/Pix, com item +18 não liberado → 409 `AGUARDANDO_ATENDENTE`. Item +18 novo entra `liberado=false`, mesmo depois de uma liberação; somar unidades a um item já liberado mantém a liberação. Itens livres sempre têm `liberado=false`. Chamar/liberar não mexem nos itens, por isso funcionam com pagamento pendente. Cancelar a compra ou concluir a venda encerra o chamado. Eventos: `atendente_chamado` (quantidade 0, sem código/nome; o motivo não vai ao log) e `atendente_liberado` (quantidade = unidades +18 liberadas naquela chamada).
+C3 — produto +18 e atendente (**simulação, sem login**; detalhes em [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C3): `restrito_idade` é do produto (7ª coluna do CSV; arquivos de 5/6 colunas carregam com 0) e `liberado` é de cada item do carrinho, nunca do produto, para a liberação não passar ao próximo cliente. Pagar em dinheiro, ou pedir cartão/Pix, com item +18 não liberado → 409 `AGUARDANDO_ATENDENTE`. Item +18 novo entra `liberado=false`, mesmo depois de uma liberação; somar unidades a um item já liberado mantém a liberação. Itens livres sempre têm `liberado=false`. Chamar/liberar não mexem nos itens, por isso funcionam com pagamento pendente. Cancelar a compra ou concluir a venda encerra o chamado. Eventos: `atendente_chamado` (quantidade 0, sem código/nome; desde a E1/E2 o motivo `ajuda`/`idade` vai no campo `motivo`) e `atendente_liberado` (quantidade = unidades +18 liberadas naquela chamada).
 
 Regras: o caixa tem **um carrinho só** (um totem). Um item não pode passar do estoque disponível. O estoque só baixa no pagamento.
 

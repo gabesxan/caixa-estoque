@@ -131,16 +131,16 @@ cd web && npm run test && npm run lint && npm run typecheck && npm run build
 
 O sistema segue **MVC** nos dois lados e conversa via HTTP (`application/x-www-form-urlencoded` na entrada, JSON na saída; o proxy do Vite encaminha `/api/*` para `127.0.0.1:8080`):
 
-- **API em C (`api/src/`):** `http/servidor.c` (sockets POSIX) e `http/roteador.c` (tabela de 22 rotas por ponteiro para função `Acao`) despacham para os `controller/*.c`; os controllers chamam o `model/*.c` (onde moram as estruturas de dados e regras, sem saber de HTTP) e pedem à `view/view_json.c` + `view/texto.c` o JSON de resposta. Todo o estado vive em um único `Contexto` criado em `main.c` e passado por ponteiro (`Contexto *`), sem variáveis globais.
-- **Front-end (`web/src/`):** `models/` (tipos e funções puras), `services/api.ts` (único arquivo com `fetch`), `controllers/` (hooks `useCaixa` e `useEstoque`) e `views/` (páginas e componentes).
+- **API em C (`api/src/`):** `http/servidor.c` (sockets POSIX) e `http/roteador.c` (tabela de 25 rotas por ponteiro para função `Acao`) despacham para os `controller/*.c`; os controllers chamam o `model/*.c` (onde moram as estruturas de dados e regras, sem saber de HTTP) e pedem à `view/view_json.c` + `view/texto.c` o JSON de resposta. Todo o estado vive em um único `Contexto` criado em `main.c` e passado por ponteiro (`Contexto *`), sem variáveis globais.
+- **Front-end (`web/src/`):** `models/` (tipos e funções puras), `services/api.ts` (único arquivo com `fetch`), `controllers/` (hooks `useCaixa`, `useFila` e `useEstoque`) e `views/` (páginas e componentes como `FilaPainel.tsx`).
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
 flowchart LR
     subgraph Front["Front-end (React)"]
       direction TB
-      FV("View<br/>views/pages e components<br/>(só desenha)")
-      FC("Controller<br/>controllers/useCaixa, useEstoque<br/>(estado e ações)")
+      FV("View<br/>views/pages e components<br/>(inclui FilaPainel.tsx)")
+      FC("Controller<br/>useCaixa, useFila, useEstoque<br/>(estado e ações)")
       FS("Service<br/>services/api.ts<br/>(único lugar com fetch)")
       FM("Model<br/>models/<br/>(tipos e funções puras)")
       FV -- "clique" --> FC
@@ -152,9 +152,9 @@ flowchart LR
     subgraph API["API em C"]
       direction TB
       HS("http/servidor.c<br/>(socket, lê e escreve HTTP)")
-      RT("http/roteador.c<br/>(tabela de rotas com<br/>ponteiro para função)")
-      CT("Controller<br/>caixa, estoque, pagamento,<br/>atendente e inventário")
-      MD("Model<br/>produto, carrinho, venda,<br/>movimentacao, caixa, pagamento,<br/>inventario, historico, persistencia")
+      RT("http/roteador.c<br/>(25 rotas com<br/>ponteiro para função)")
+      CT("Controller<br/>caixa, fila, estoque, pagamento,<br/>atendente e inventário")
+      MD("Model<br/>produto, carrinho, fila_clientes,<br/>venda, movimentacao, caixa,<br/>pagamento, inventario, historico")
       VW("View<br/>view_json.c + texto.c<br/>(monta o JSON)")
       HS --> RT --> CT
       CT --> MD
@@ -199,37 +199,39 @@ sequenceDiagram
 
 Cada bloco abaixo mostra o que acontece no sistema, quais funções e arquivos executam e qual conceito de ponteiro está aplicado ali.
 
-### 1. Fila de clientes
-Em `api/src/model/fila_clientes.c` e `api/src/main_cli.c`, os clientes aguardam em uma **fila FIFO dinâmica** com dois ponteiros na struct `FilaClientes`: `inicio` (saída) e `fim` (entrada). `fila_clientes_entrar` aloca um `Cliente` com `malloc` (já com o próprio `Carrinho`), liga em `fila->fim->proximo` em `O(1)` e devolve o endereço emprestado via **parâmetro de saída de ponteiro para ponteiro** (`const Cliente **entrou`) para exibir a senha. `fila_clientes_chamar` desliga `fila->inicio` em `O(1)`, zera `proximo` e **transfere a posse do nó** para `demo->atendido` em `main_cli.c`, que só devolve a memória em `cliente_liberar`.
+### 1. Fila de clientes (terminal e tela usando a mesma estrutura em C)
+A mesma **fila FIFO dinâmica** em `api/src/model/fila_clientes.c` serve tanto a demonstração no terminal (`api/src/main_cli.c`) quanto a interface web (`api/src/controller/controller_fila.c` + `web/src/controllers/useFila.ts` + `web/src/views/components/FilaPainel.tsx`), pelas rotas `GET /api/fila` (`fila_obter`), `POST /api/fila` (`fila_entrar`, campo `nome`) e `POST /api/fila/chamar` (`fila_chamar`, devolvendo `409 FILA_VAZIA` ou `409 CAIXA_OCUPADO`).
+
+`FilaClientes` guarda dois ponteiros: `inicio` (saída) e `fim` (entrada). `fila_clientes_entrar` aloca um `Cliente` com `malloc`, liga em `fila->fim->proximo` em `O(1)` e, quando solicitado (`main_cli.c`), devolve o endereço emprestado via **ponteiro para ponteiro de saída** (`const Cliente **entrou`). `fila_clientes_chamar` desliga `fila->inicio` em `O(1)`, zera `proximo` e **transfere a posse do nó** para `contexto->atendido` (na API) ou `demo->atendido` (no terminal). Ao concluir a venda ou cancelar a compra, `contexto_encerrar_atendimento` (`controller/contexto.c`) chama `cliente_liberar` (`free`) e zera o ponteiro.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'clusterBkg': '#FAF8F4', 'clusterBorder': '#CBD5E1', 'edgeLabelBackground': '#FFFFFF'}}}%%
 flowchart TB
     subgraph FC["1. model/fila_clientes.c — posse da fila"]
         direction LR
-        E1("fila_clientes_entrar<br/>malloc Cliente + carrinho vazio<br/>liga em fila->fim — O(1)")
+        E1("fila_clientes_entrar<br/>malloc Cliente<br/>liga em fila->fim — O(1)")
         Q["inicio -> [Maria #1] -> [João #2] -> NULL<br/>fim aponta para João #2"]
         E2("fila_clientes_chamar<br/>desliga inicio e zera proximo — O(1)<br/>transfere a posse do nó")
         E1 --> Q --> E2
     end
 
-    subgraph CLI["2. main_cli.c — posse do caixa"]
+    subgraph CLI["2. controller_fila.c (API) ou main_cli.c (terminal) — posse do caixa"]
         direction LR
-        C1("demo->atendido = Maria #1<br/>usa o carrinho do cliente<br/>bipa, insere/remove por posição")
+        C1("contexto->atendido / demo->atendido<br/>cliente atual no caixa<br/>(tela: FilaPainel.tsx + useFila.ts)")
         C2{"Fim do<br/>atendimento"}
-        C3("pagar:<br/>caixa_finalizar +<br/>troco_decompor")
-        C4("desistir:<br/>cancela compra")
+        C3("venda aprovada:<br/>caixa_finalizar")
+        C4("compra cancelada<br/>ou desistência")
         C1 --> C2
         C2 -->|pagar| C3
-        C2 -->|desistir| C4
+        C2 -->|cancelar| C4
     end
 
-    subgraph FREE["3. Liberação — model/fila_clientes.c"]
+    subgraph FREE["3. Liberação — contexto.c / fila_clientes.c"]
         direction LR
-        F1("cliente_liberar(atendido)<br/>1. carrinho_esvaziar (free nos itens)<br/>2. free(cliente) · 3. atendido = NULL")
+        F1("contexto_encerrar_atendimento → cliente_liberar<br/>1. carrinho_esvaziar · 2. free(cliente) · 3. atendido = NULL")
     end
 
-    E1 -.->|"&entrou (const Cliente **): emprestado p/ senha"| C1
+    E1 -.->|"&entrou (const Cliente **): emprestado (CLI)"| C1
     E2 ==>|"Cliente * (posse transferida)"| C1
     C3 --> F1
     C4 --> F1
@@ -424,12 +426,12 @@ A posse de cada bloco alocado é explícita: o **estoque** é dono dos `Produto`
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#DCFCE7', 'primaryTextColor': '#16161A', 'primaryBorderColor': '#16A34A', 'lineColor': '#4B5563', 'secondaryColor': '#FFEDD5', 'tertiaryColor': '#FAF8F4', 'background': '#FFFFFF', 'edgeLabelBackground': '#FFFFFF'}}}%%
 flowchart TD
-    S(["./build/caixa-api"]) --> C1("Contexto: estoque, carrinho,<br/>pagamento, vendas, movimentos, historico")
+    S(["./build/caixa-api"]) --> C1("Contexto: estoque, carrinho, fila, atendido,<br/>pagamento, vendas, movimentos, historico")
     C1 --> C2("persistencia_carregar + historico_carregar")
     C2 --> L{{"Laço: aceita conexão,<br/>atende, fecha"}}
     L --> L
     L -- "Ctrl+C (SIGINT)" --> F1("contexto_salvar")
-    F1 --> F2("contexto_liberar:<br/>historico · carrinho · vendas · estoque")
+    F1 --> F2("contexto_liberar:<br/>historico · atendido · fila · carrinho · vendas · estoque")
     F2 --> F3(["fim, sem vazamento de memória"])
 ```
 
@@ -451,9 +453,9 @@ flowchart TB
         D1("controller_pagamento.c<br/>const Venda *venda") -->|"&venda"| D2("pagamento.c<br/>pagamento_aprovar") --> D3("caixa.c<br/>*venda_criada = venda") -.->|"const Venda *<br/>(emprestado)"| D4("view_json.c<br/>view_venda")
     end
 
-    subgraph P4["4. Cliente * (transferência de posse)"]
+    subgraph P4["4. Cliente * (transferência de posse — API e CLI)"]
         direction LR
-        E1("fila_clientes.c<br/>entrar / chamar") ==>|"Cliente * (posse)"| E2("main_cli.c<br/>demo->atendido") --> E3("fila_clientes.c<br/>cliente_liberar (free)")
+        E1("fila_clientes.c<br/>entrar / chamar") ==>|"Cliente * (posse)"| E2("controller_fila.c / main_cli.c<br/>atendido") --> E3("contexto_encerrar_atendimento<br/>cliente_liberar (free)")
     end
 
     P1 ~~~ P2 ~~~ P3 ~~~ P4
@@ -642,7 +644,7 @@ flowchart TD
 | Vetor dinâmico de ponteiros para nós | `model/inventario.c` (`Inventario`) | `inventario_preparar` (`O(k·n)`), `inventario_aplicar` (`O(k)`) | `O(k·n)` / `O(k)` |
 | Máquina de estados (`enum`) | `model/pagamento.c` (`Pagamento`) | `pagamento_solicitar`, `pagamento_aprovar`, `pagamento_recusar`, `pagamento_desistir` | `O(1)` (solicitar/aprovar percorrem carrinho: `O(k)`) |
 | Algoritmo guloso | `model/venda.c` (`troco_decompor`) | decomposição em 13 cédulas/moedas do Real | `O(1)` (13 denominações fixas) |
-| Ponteiro para função | `http/roteador.c`, `model/produto.h`, `controller/contexto.h` | tabela de 22 rotas (`Acao`), `FiltroProduto`, `MotivoPermitido` | despacho direto |
+| Ponteiro para função | `http/roteador.c`, `model/produto.h`, `controller/contexto.h` | tabela de 25 rotas (`Acao`), `FiltroProduto`, `MotivoPermitido` | despacho direto |
 
 ---
 

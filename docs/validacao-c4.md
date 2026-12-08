@@ -1,6 +1,8 @@
 # C4 — pagamento simulado com estados
 
-Base: `feature/c4-pagamento` a partir de `c4312d8`, com C1/C2/E3/J4 e web C3/C4 integrado pelo CTO. Contrato seguido: [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C4. Revisão independente do QA: pendente.
+Base: `feature/c4-pagamento` a partir de `c4312d8`, com C1/C2/E3/J4 e web C3/C4 integrado pelo CTO. Contrato seguido: [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C4. **QA: APROVADA no commit `2507c2e`.**
+
+O QA repetiu build/testes, sanitizers, `leaks` nos testes de pagamento/memória, suíte API (96 chamadas) e web (24/24, typecheck e lint), todos com saída 0. Também conferiu a máquina via API ao vivo: trava enquanto pendente, edição após recusa, desistência, aprovação com demonstração e erro sem pendente. Confirmou servidor encerrado e Git limpo. Integração visual no navegador e Linux não foram testados.
 
 ## Implementação
 

@@ -115,6 +115,76 @@ Resultado carrinho_remover(Carrinho *carrinho, const char *codigo)
     return RES_OK;
 }
 
+/* Percorre a lista contando nós; retorna a quantidade de itens. */
+int carrinho_contar_itens(const Carrinho *carrinho)
+{
+    int itens = 0;
+    for (const ItemCarrinho *item = carrinho->inicio; item != NULL; item = item->proximo) {
+        itens++;
+    }
+    return itens;
+}
+
+/* Devolve o ENDEREÇO do ponteiro que aponta para a posição p (o "elo").
+ * Com ponteiro para ponteiro, inserir no início e no meio é o mesmo
+ * código: na posição 0 o elo é &carrinho->inicio; nas outras, é o campo
+ * "proximo" do item anterior. Quem chama já validou 0 <= p <= n. */
+static ItemCarrinho **elo_da_posicao(Carrinho *carrinho, int posicao)
+{
+    ItemCarrinho **elo = &carrinho->inicio;
+    for (int i = 0; i < posicao; i++) {
+        elo = &(*elo)->proximo; /* Anda um nó por vez: lista não tem índice. */
+    }
+    return elo;
+}
+
+/* Valida tudo ANTES de alocar; insere um item novo na posição pedida.
+ * Retorna RES_OK ou o erro, sem mudar o carrinho em caso de falha. */
+Resultado carrinho_inserir_em(Carrinho *carrinho, Produto *produto,
+                              int quantidade, int posicao)
+{
+    if (produto == NULL || quantidade <= 0 || quantidade > QUANTIDADE_MAXIMA_ITEM) {
+        return RES_INVALIDO;
+    }
+    if (posicao < 0 || posicao > carrinho_contar_itens(carrinho)) {
+        return RES_INVALIDO; /* Só vale de 0 (início) até n (logo após o último). */
+    }
+    if (carrinho_buscar(carrinho, produto->codigo) != NULL) {
+        return RES_DUPLICADO; /* Um produto, uma posição: buscar/remover por código dependem disso. */
+    }
+    if (quantidade > produto->quantidade) {
+        return RES_SEM_ESTOQUE;
+    }
+    if (!total_cabe(carrinho, NULL, quantidade, produto->preco_centavos)) {
+        return RES_INVALIDO;
+    }
+    ItemCarrinho *novo = malloc(sizeof *novo);
+    if (novo == NULL) {
+        return RES_SEM_MEMORIA;
+    }
+    novo->produto = produto; /* Empresta o endereço do nó do estoque. */
+    novo->quantidade = quantidade;
+    novo->liberado = 0;      /* +18 sempre entra bloqueado. */
+    ItemCarrinho **elo = elo_da_posicao(carrinho, posicao);
+    novo->proximo = *elo;    /* 1º: o novo aponta para quem estava na posição. */
+    *elo = novo;             /* 2º: o anterior (ou o início) passa a apontar para o novo. */
+    return RES_OK;
+}
+
+/* Desliga o item da posição pedida e libera só o nó do carrinho.
+ * Retorna RES_OK ou RES_INVALIDO para posição fora de 0..n-1. */
+Resultado carrinho_remover_em(Carrinho *carrinho, int posicao)
+{
+    if (posicao < 0 || posicao >= carrinho_contar_itens(carrinho)) {
+        return RES_INVALIDO;
+    }
+    ItemCarrinho **elo = elo_da_posicao(carrinho, posicao);
+    ItemCarrinho *removido = *elo;
+    *elo = removido->proximo; /* O anterior pula o removido: a lista continua ligada. */
+    free(removido);           /* Libera o ITEM; o produto fica no estoque. */
+    return RES_OK;
+}
+
 /* Compara endereços do produto recebido; retorna 1 se estiver referenciado. */
 int carrinho_contem(const Carrinho *carrinho, const Produto *produto)
 {

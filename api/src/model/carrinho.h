@@ -72,6 +72,40 @@ Resultado carrinho_alterar(Carrinho *carrinho, const char *codigo,
 /* Remove o item e libera o nó (o produto do estoque continua intacto). */
 Resultado carrinho_remover(Carrinho *carrinho, const char *codigo);
 
+/* ---- Acesso por POSIÇÃO (inserir/remover em qualquer ponto da lista) ----
+ * Posições contam a partir de 0, como num vetor:
+ *
+ *   posição:          0          1          2
+ *   inicio -> [Arroz] -> [Banana] -> [Café] -> NULL
+ *
+ *   inserir "Doce" na posição 1:
+ *   inicio -> [Arroz] -> [Doce] -> [Banana] -> [Café] -> NULL
+ *
+ * Numa lista encadeada não há índice: para chegar à posição p é preciso
+ * andar p elos a partir do início (custo O(p)). Em compensação, inserir
+ * ou remover no meio não desloca nada: só troca um ponteiro. */
+
+/* Conta quantos ITENS (nós) a lista tem, não quantas unidades.
+ * Parâmetro: carrinho a percorrer. Retorno: número de nós (0 se vazio). */
+int carrinho_contar_itens(const Carrinho *carrinho);
+
+/* Insere um item NOVO na posição "posicao" (0 = início, n = fim, onde n é
+ * carrinho_contar_itens). Os itens a partir dessa posição andam uma casa.
+ * Parâmetros: produto do estoque (o item guarda só o ponteiro), quantidade
+ *   de 1 a QUANTIDADE_MAXIMA_ITEM e posição de 0 a n.
+ * Retorno: RES_OK; RES_INVALIDO (produto NULL, quantidade ou posição fora
+ *   do intervalo, total estoura int); RES_DUPLICADO (o produto já está no
+ *   carrinho: cada produto ocupa uma só posição; para somar, use
+ *   carrinho_adicionar); RES_SEM_ESTOQUE; RES_SEM_MEMORIA.
+ * Em qualquer falha o carrinho fica exatamente como estava. */
+Resultado carrinho_inserir_em(Carrinho *carrinho, Produto *produto,
+                              int quantidade, int posicao);
+
+/* Remove o item da posição "posicao" (0 a n-1) e libera o nó com free.
+ * O produto apontado continua no estoque.
+ * Retorno: RES_OK ou RES_INVALIDO (posição fora do intervalo). */
+Resultado carrinho_remover_em(Carrinho *carrinho, int posicao);
+
 /* 1 se algum item aponta para esse produto (compara ENDEREÇOS). */
 int carrinho_contem(const Carrinho *carrinho, const Produto *produto);
 

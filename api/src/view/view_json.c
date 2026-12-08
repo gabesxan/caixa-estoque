@@ -23,6 +23,13 @@ static void identidade(Texto *texto, const char *codigo, const char *nome, int p
     texto_formatar(texto, ",\"preco_centavos\":%d,\"quantidade\":%d", preco, quantidade);
 }
 
+/* Anexa uma string JSON (com aspas e escape) ou a palavra null se for NULL. */
+static void anexar_texto_ou_null(Texto *texto, const char *valor)
+{
+    if (valor == NULL) texto_anexar(texto, "null");
+    else texto_anexar_json_string(texto, valor);
+}
+
 /* Escreve um produto como objeto JSON, com o campo "estoque_baixo" (true/false)
  * calculado pelo model. Não devolve valor. */
 void view_produto(Texto *texto, const Produto *produto)
@@ -143,7 +150,42 @@ void view_movimento(Texto *texto, const Movimento *movimento)
     texto_anexar_json_string(texto, movimento->codigo);
     texto_anexar(texto, ",\"nome\":");
     texto_anexar_json_string(texto, movimento->nome);
-    texto_formatar(texto, ",\"quantidade\":%d,\"data\":%lld}", movimento->quantidade, (long long)movimento->data);
+    texto_formatar(texto, ",\"quantidade\":%d,\"data\":%lld", movimento->quantidade, (long long)movimento->data);
+    /* E1/E2: campos sem valor saem como null (nunca omitidos), para o front
+     * sempre encontrar as mesmas chaves. */
+    texto_anexar(texto, ",\"motivo\":");
+    anexar_texto_ou_null(texto, motivo_texto(movimento->motivo));
+    texto_anexar(texto, ",\"observacao\":");
+    anexar_texto_ou_null(texto, movimento->observacao[0] != '\0' ? movimento->observacao : NULL);
+    if (movimento->tipo == MOV_INVENTARIO) {
+        texto_formatar(texto, ",\"saldo_anterior\":%d,\"saldo_novo\":%d}",
+                       movimento->saldo_anterior, movimento->saldo_novo);
+    } else {
+        texto_anexar(texto, ",\"saldo_anterior\":null,\"saldo_novo\":null}");
+    }
+}
+
+/* Escreve {"inventario": {...}} depois de aplicado. "saldo_anterior" é a foto
+ * tirada no passo 1; a diferença tem sinal (negativa = faltou mercadoria). */
+void view_inventario(Texto *texto, const Inventario *inventario, MotivoMovimento motivo, const char *observacao)
+{
+    texto_formatar(texto, "{\"inventario\":{\"conferidos\":%d,\"ajustados\":%d,\"motivo\":",
+                   inventario->quantidade, inventario_ajustes(inventario));
+    anexar_texto_ou_null(texto, motivo_texto(motivo));
+    texto_anexar(texto, ",\"observacao\":");
+    anexar_texto_ou_null(texto, observacao[0] != '\0' ? observacao : NULL);
+    texto_anexar(texto, ",\"itens\":[");
+    /* Percorre o VETOR por índice (não é lista ligada: não há "proximo"). */
+    for (int i = 0; i < inventario->quantidade; ++i) {
+        const ItemInventario *item = &inventario->itens[i];
+        texto_anexar(texto, i == 0 ? "{\"codigo\":" : ",{\"codigo\":");
+        texto_anexar_json_string(texto, item->produto->codigo);
+        texto_anexar(texto, ",\"nome\":");
+        texto_anexar_json_string(texto, item->produto->nome);
+        texto_formatar(texto, ",\"saldo_anterior\":%d,\"contagem\":%d,\"diferenca\":%d}",
+                       item->saldo_anterior, item->contagem, inventario_diferenca(item));
+    }
+    texto_anexar(texto, "]}}");
 }
 
 /* Escreve o resumo do sistema. Os números são calculados pelo model: a view

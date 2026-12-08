@@ -255,6 +255,15 @@ static void movimentar(Contexto *contexto, const Requisicao *requisicao,
         view_erro(resposta, RES_INVALIDO);
         return;
     }
+    /* E2: a saída EXIGE motivo (avaria, vencimento, uso_interno, outro) e
+     * aceita observação. Tudo é lido antes de mexer no estoque. */
+    Movimento movimento = movimento_criar(tipo, produto, quantidade, time(NULL));
+    if (tipo == MOV_SAIDA &&
+        (campo_motivo(requisicao->corpo, motivo_vale_para_saida, &movimento.motivo) != RES_OK ||
+         campo_observacao(requisicao->corpo, movimento.observacao) != RES_OK)) {
+        view_erro(resposta, RES_INVALIDO);
+        return;
+    }
     /* Reserva espaço no histórico antes de mudar o estoque (C2). */
     Resultado reserva = contexto_reservar_eventos(contexto, 1);
     if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
@@ -264,7 +273,7 @@ static void movimentar(Contexto *contexto, const Requisicao *requisicao,
         ? produto_entrada_com_custo(produto, quantidade, custo)
         : produto_saida(produto, quantidade);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
-    contexto_registrar(contexto, tipo, produto, quantidade);
+    contexto_registrar_movimento(contexto, &movimento);
     contexto_salvar(contexto);
     view_produto(&resposta->corpo, produto);
 }
@@ -275,7 +284,8 @@ void produto_receber(Contexto *contexto, const Requisicao *requisicao, Resposta 
     movimentar(contexto, requisicao, resposta, parametro, MOV_ENTRADA);
 }
 
-/* POST /api/produtos/:codigo/saida: subtrai unidades (perda, avaria, etc.). */
+/* POST /api/produtos/:codigo/saida: subtrai unidades. Campos: quantidade,
+ * motivo (obrigatório: avaria|vencimento|uso_interno|outro) e observacao (opcional). */
 void produto_retirar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     movimentar(contexto, requisicao, resposta, parametro, MOV_SAIDA);

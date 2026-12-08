@@ -49,13 +49,16 @@ Resultado contexto_reservar_eventos(Contexto *contexto, size_t quantidade)
 /* Registra cópia de produto (ou cancelamento sem produto) na fila e nas pendências. */
 void contexto_registrar(Contexto *contexto, TipoMovimento tipo, const Produto *produto, int quantidade)
 {
-    Movimento movimento = {tipo, "", "", quantidade, time(NULL)};
-    if (produto != NULL) {
-        strcpy(movimento.codigo, produto->codigo);
-        strcpy(movimento.nome, produto->nome);
-    }
-    fila_adicionar(&contexto->movimentos, &movimento);
-    historico_registrar(&contexto->historico, &movimento);
+    Movimento movimento = movimento_criar(tipo, produto, quantidade, time(NULL));
+    contexto_registrar_movimento(contexto, &movimento);
+}
+
+/* Registra um movimento já completo (com motivo, observação ou saldos):
+ * cópia na fila circular (tela) e no vetor pendente do log (disco). */
+void contexto_registrar_movimento(Contexto *contexto, const Movimento *movimento)
+{
+    fila_adicionar(&contexto->movimentos, movimento);
+    historico_registrar(&contexto->historico, movimento);
 }
 
 /* Copia todos os itens pagos para pendências, inclusive vendas com mais de 50 itens.
@@ -64,8 +67,8 @@ void contexto_registrar_venda(Contexto *contexto, const Venda *venda)
 {
     for (int i = 0; i < venda->qtd_itens; ++i) {
         const ItemVenda *item = &venda->itens[i];
-        Movimento movimento = {MOV_VENDA, "", "", item->quantidade, venda->data};
-        strcpy(movimento.codigo, item->codigo);
+        Movimento movimento = movimento_criar(MOV_VENDA, NULL, item->quantidade, venda->data);
+        strcpy(movimento.codigo, item->codigo); /* a venda guarda cópias, não ponteiros */
         strcpy(movimento.nome, item->nome);
         historico_registrar(&contexto->historico, &movimento);
     }
@@ -97,4 +100,35 @@ Resultado campo_inteiro(const char *corpo, const char *nome, int opcional, int p
     }
     if (resultado != RES_OK) return RES_INVALIDO;
     return formulario_inteiro(texto, saida); /* Converte o texto em int, com checagem. */
+}
+
+/* Lê o motivo obrigatório. "permitido" é um PONTEIRO PARA FUNÇÃO: a saída
+ * passa motivo_vale_para_saida e o inventário passa motivo_vale_para_inventario,
+ * reaproveitando a mesma leitura com regras diferentes.
+ * Retorno: RES_OK com *saida preenchido, ou RES_INVALIDO (ausente,
+ * desconhecido ou não permitido nesta operação). */
+Resultado campo_motivo(const char *corpo, MotivoPermitido permitido, MotivoMovimento *saida)
+{
+    char texto[32];
+    MotivoMovimento motivo = MOTIVO_NENHUM;
+    if (formulario_campo(corpo, "motivo", texto, sizeof texto) != RES_OK ||
+        motivo_de_texto(texto, &motivo) != RES_OK || !permitido(motivo)) {
+        return RES_INVALIDO;
+    }
+    *saida = motivo;
+    return RES_OK;
+}
+
+/* Lê a observação opcional para "saida" (vetor do chamador). Ausente vira "".
+ * O buffer tem 1 byte a mais que o limite: se o texto encher o buffer,
+ * observacao_validar percebe que passou de 100 bytes.
+ * Retorno: RES_OK ou RES_INVALIDO. */
+Resultado campo_observacao(const char *corpo, char saida[TAM_OBSERVACAO])
+{
+    char texto[TAM_OBSERVACAO + 1];
+    Resultado resultado = formulario_campo(corpo, "observacao", texto, sizeof texto);
+    if (resultado == RES_NAO_ENCONTRADO) { saida[0] = '\0'; return RES_OK; }
+    if (resultado != RES_OK || observacao_validar(texto) != RES_OK) return RES_INVALIDO;
+    strcpy(saida, texto); /* cabe: validado com menos de TAM_OBSERVACAO bytes */
+    return RES_OK;
 }

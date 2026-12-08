@@ -6,6 +6,48 @@ Projeto didático para a disciplina de **Estrutura de Dados**: um totem de autoa
 - **Front-end em React + TypeScript**, também organizado em MVC.
 - Todo o código está **comentado em português**.
 
+## Prova Prática 02 — Estrutura de Dados
+
+- **Aluno:** Gabriel Bizerra
+- **ED implementada:** **Listas** (lista simplesmente encadeada dinâmica, com `malloc`/`free` e ponteiros), usadas também como **Fila** e **Pilha**:
+  - **Fila de clientes** esperando o caixa (FIFO dinâmica): `api/src/model/fila_clientes.h` e `fila_clientes.c`;
+  - **Carrinho** com inserir e remover em **qualquer posição**: `api/src/model/carrinho.h` e `carrinho.c`;
+  - **Estoque** em lista encadeada ordenada: `api/src/model/produto.h` e `produto.c`;
+  - **Pilha de vendas** (LIFO): `api/src/model/venda.h` e `venda.c`.
+- **Aplicação prática:** Caixa de Supermercado Automatizado com Carrinho de Compras. Os clientes esperam numa fila, cada um tem o próprio carrinho, e no caixa os itens podem ser inseridos ou removidos em qualquer posição antes do pagamento.
+- **Funções essenciais da fila de clientes:** criar (`fila_clientes_iniciar`), inserir (`fila_clientes_entrar`, enqueue), remover (`fila_clientes_chamar`, dequeue), consultar (`fila_clientes_proximo`, front), verificar se está vazia (`fila_clientes_vazia`) e liberar (`fila_clientes_liberar`).
+- **Funções essenciais do carrinho:** criar (`carrinho_iniciar`), inserir (`carrinho_inserir_em`, `carrinho_adicionar`), remover (`carrinho_remover_em`, `carrinho_remover`), consultar (`carrinho_buscar`), verificar se está vazio (`carrinho_vazio`) e liberar (`carrinho_esvaziar`).
+- **Mapa de todos os ponteiros usados:** seção 13 de [docs/estruturas-de-dados.md](docs/estruturas-de-dados.md).
+
+### Modalidade 1 — demonstração no terminal
+
+```sh
+make -C api cli      # compila api/src/main_cli.c e abre o menu
+```
+
+O menu mostra a estrutura de dados que agiu em cada passo: `[FILA] enqueue Maria (senha 1)`, `[LISTA] 2 x Coca-Cola 3L inserido na posição 0`, `[PILHA] push venda #1`, `[GULOSO] troco R$ 13,53: ...`. A demonstração só lê o arquivo `api/data/produtos-demo.csv` (65 produtos reais) e libera toda a memória ao sair.
+
+Roteiro de 2 minutos (digite a sequência no menu):
+
+| Passo | Digite | O que mostra |
+|---|---|---|
+| 1 | `1`, `Maria`, depois `1`, `João` | Enqueue: dois clientes entram na fila |
+| 2 | `2` | A fila percorrida pelos ponteiros: Maria, João |
+| 3 | `3` | Dequeue: Maria vai ao caixa |
+| 4 | `4`, `7894900011517` | Bipa a Coca-Cola 2L (fim da lista) |
+| 5 | `4`, `7896045523412` | Bipa a Heineken: item +18 bloqueado |
+| 6 | `5`, `7894900027037`, `0`, `2` | Insere 2 Coca-Cola 3L na **posição 0** |
+| 7 | `7` | Carrinho com as posições 0, 1 e 2 |
+| 8 | `8`, `5000` | Pagamento recusado: falta o atendente liberar o +18 |
+| 9 | `6`, `2` | Remove o item da **posição 2** (a Heineken) |
+| 10 | `8`, `5000` | Paga R$ 36,47 com R$ 50: push na pilha e troco guloso |
+| 11 | `9`, depois `2` | Topo da pilha (última venda) e João esperando na fila |
+| 12 | `0` | Sai liberando toda a memória |
+
+### Desafio extra — interface em outra linguagem
+
+A mesma lógica em C também roda como API HTTP, e a interface do totem e do gerente é feita em **React + TypeScript** e conversa com o C pela rede (veja "Como rodar" abaixo).
+
 ![Totem com itens no cupom](docs/imagens/f1-totem-caixa-desktop-1366.png)
 
 ## Sumário da documentação
@@ -60,6 +102,7 @@ Códigos para testar estão em [docs/dados-demo.md](docs/dados-demo.md) (ex.: Co
 ## Testes
 
 ```sh
+make -C api cli         # demonstração no terminal (Modalidade 1)
 make -C api test        # testes das estruturas, da persistência, do texto e do HTTP
 make -C api sanitize    # os mesmos testes com AddressSanitizer e UndefinedBehaviorSanitizer
 make -C api test-api    # sobe a API de verdade e chama todas as rotas com curl

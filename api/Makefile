@@ -7,7 +7,7 @@ TESTES = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 SANITIZADOS = $(patsubst tests/%.c,build/sanitize/%,$(wildcard tests/test_*.c))
 
 .DEFAULT_GOAL := all
-.PHONY: all run test sanitize test-api test-supervisao clean
+.PHONY: all run cli test sanitize test-api test-supervisao clean
 
 all: build/caixa-api
 
@@ -21,6 +21,18 @@ build/sanitize/caixa-api: src/main.c $(FONTES) $(HEADERS)
 
 run: all
 	./build/caixa-api
+
+# Demonstração no terminal (Modalidade 1): mesmo MODEL, sem servidor HTTP.
+build/bip-cli: src/main_cli.c $(FONTES) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $< $(FONTES) -o $@
+
+build/sanitize/bip-cli: src/main_cli.c $(FONTES) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer $< $(FONTES) -o $@
+
+cli: build/bip-cli
+	./build/bip-cli
 
 test-api: all test-supervisao
 	bash tests/test_api.sh

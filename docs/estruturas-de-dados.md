@@ -6,6 +6,8 @@ Este documento explica, para quem estuda Estrutura de Dados, **onde** e **por qu
 |---|---|---|---|
 | Lista simplesmente encadeada **ordenada** | `model/produto.c` (`Estoque`) | Guardar os produtos do estoque em ordem de código | inserir O(n), buscar O(n) com parada antecipada, remover O(n) |
 | Lista encadeada com **ponteiros para nós de outra lista** | `model/carrinho.c` (`Carrinho`) | Itens da compra apontam para o produto do estoque, sem copiar | adicionar O(n), total O(n) |
+| **Fila** (FIFO) dinâmica encadeada, com ponteiros `inicio` e `fim` | `model/fila_clientes.c` (`FilaClientes`) | Clientes esperando o caixa; cada um com o próprio carrinho | entrar O(1), chamar O(1), próximo O(1), vazia O(1) |
+| Carrinho: **inserir e remover em qualquer posição** | `model/carrinho.c` (`carrinho_inserir_em`, `carrinho_remover_em`) | Colocar ou tirar item em qualquer ponto antes de pagar | O(p), p = posição; não desloca nenhum item |
 | **Pilha** (LIFO) encadeada | `model/venda.c` (`PilhaVendas`) | Histórico de vendas, a mais recente no topo | empilhar O(1), topo O(1) |
 | **Vetor dinâmico** (malloc de n posições) | `model/venda.c` (`Venda.itens`) | Cópia fixa dos itens no momento da venda | acesso O(1) |
 | **Fila circular** em vetor fixo | `model/movimentacao.c` (`FilaMovimentos`) | Últimas 50 movimentações; a mais antiga sai quando enche | registrar O(1), consultar O(1) |
@@ -236,5 +238,6 @@ Resumo de **todos os tipos de ponteiro** usados na API em C, com o arquivo e o m
 | 19 | **Estado passado por ponteiro** (`Contexto *`) | `main.c:31-32`, `controller/*` | Um único estado da aplicação, sem variável global |
 | 20 | **`const` em ponteiros** (`const Produto *`, `const Requisicao *`) | em todo o código | Deixar claro quem só lê e quem pode alterar |
 | 21 | **`argv` (`char **`)** | `main.c:17` | Porta e caminhos dos arquivos vindos da linha de comando |
+| 22 | **Fila com dois ponteiros** (`Cliente *inicio`, `*fim`) | `model/fila_clientes.h` | Entrar e chamar em O(1); `fila_clientes_chamar` passa a posse do nó para quem chamou |
 
 **Posse da memória (quem dá `free`):** o estoque é dono dos nós de produto, o carrinho é dono só dos seus itens (o produto é emprestado), a pilha é dona das vendas, e o vetor do inventário só empresta. `contexto_liberar` solta tudo na ordem certa: primeiro as referências, depois os produtos e as vendas. Os testes rodam com AddressSanitizer para pegar vazamento, uso depois do `free` e acesso fora do vetor.

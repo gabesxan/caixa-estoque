@@ -52,7 +52,7 @@ int main(void)
     fclose(ruim);
     ruim = fopen(historico.arquivo_movimentos, "a");
     CONFERE(ruim != NULL);
-    fputs("invalida\nM;999;99;123;1;A1;Cafe\n", ruim);
+    fputs("invalida\nM;999;99;123;1;A1;Cafe\nM;123;0;", ruim); /* Cauda sem newline. */
     fclose(ruim);
     pilha_liberar(&vendas);
     historico_liberar(&historico);

@@ -53,16 +53,16 @@ def testar(binario):
         estoque = raiz / "estoque.csv"
         vendas = raiz / "vendas.csv"  # Exercita argv[3], distinto do caminho derivado.
         movimentos = pathlib.Path(str(estoque) + ".movimentos.csv")
-        estoque.write_text("codigo;nome;preco_centavos;quantidade;estoque_minimo\nA1;Cafe;250;10;1\n")
+        estoque.write_text("codigo;nome;preco_centavos;quantidade;estoque_minimo\n7891000100103;Cafe;250;10;1\n")
         processo = None
         with (raiz / "servidor.log").open("wb") as log:
             try:
                 processo, porta = iniciar(binario, estoque, vendas, log)
-                assert chamar(porta, "POST", "/api/carrinho/itens", "codigo=A1")[0] == 200
+                assert chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")[0] == 200
                 assert chamar(porta, "POST", "/api/carrinho/pagamento", "forma=pix")[0] == 201
-                chamar(porta, "POST", "/api/carrinho/itens", "codigo=A1")
-                chamar(porta, "DELETE", "/api/carrinho/itens/A1")
-                chamar(porta, "POST", "/api/carrinho/itens", "codigo=A1")
+                chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")
+                chamar(porta, "DELETE", "/api/carrinho/itens/7891000100103")
+                chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")
                 chamar(porta, "DELETE", "/api/carrinho")
                 parar(processo)
                 processo, porta = iniciar(binario, estoque, vendas, log)
@@ -72,7 +72,7 @@ def testar(binario):
                 assert [m["tipo"] for m in eventos["movimentacoes"]][:3] == ["cancelamento", "item_removido", "venda"]
                 _, resumo = chamar(porta, "GET", "/api/resumo")
                 assert resumo["gravacao_ok"] is True and resumo["faturamento_centavos"] == 250
-                chamar(porta, "POST", "/api/carrinho/itens", "codigo=A1")
+                chamar(porta, "POST", "/api/carrinho/itens", "codigo=7891000100103")
                 # Arquivos existentes também ficam somente leitura: append não depende
                 # da permissão do diretório quando o arquivo já existe.
                 vendas.chmod(0o444)
@@ -86,7 +86,7 @@ def testar(binario):
                 raiz.chmod(0o700)
                 vendas.chmod(0o600)
                 movimentos.chmod(0o600)
-                status, produto = chamar(porta, "POST", "/api/produtos/A1/entrada", "quantidade=1")
+                status, produto = chamar(porta, "POST", "/api/produtos/7891000100103/entrada", "quantidade=1")
                 assert status == 200 and "aviso" not in produto
                 assert chamar(porta, "GET", "/api/resumo")[1]["gravacao_ok"] is True
                 parar(processo)
@@ -94,7 +94,7 @@ def testar(binario):
                 _, historico = chamar(porta, "GET", "/api/vendas")
                 assert historico["total"] == 2 and [v["id"] for v in historico["vendas"]] == [2, 1]
                 assert historico["vendas"][0]["troco_centavos"] == 250
-                assert chamar(porta, "GET", "/api/produtos/A1")[1]["quantidade"] == 9
+                assert chamar(porta, "GET", "/api/produtos/7891000100103")[1]["quantidade"] == 9
                 _, eventos = chamar(porta, "GET", "/api/movimentacoes")
                 assert sum(m["tipo"] == "venda" for m in eventos["movimentacoes"]) == 2
                 parar(processo)

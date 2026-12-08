@@ -41,6 +41,9 @@ static int campos(char *linha, char **saida, int capacidade)
 /* Lê linha completa; retorna 1, 0 no fim ou -1 para longa/parcial, descartando resto. */
 static int ler_linha(FILE *arquivo, char linha[512])
 {
+    /* O descarte de uma cauda parcial pode já ter atingido EOF/erro.
+     * Em erro de I/O, não tentamos continuar a partir de posição indeterminada. */
+    if (feof(arquivo) || ferror(arquivo)) return 0;
     if (fgets(linha, 512, arquivo) == NULL) return 0;
     size_t n = strlen(linha);
     if (n == 0 || linha[n - 1] != '\n') {

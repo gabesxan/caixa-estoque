@@ -42,7 +42,7 @@
 
 // Movimento
 { "tipo": "entrada", "codigo": "...", "nome": "...", "quantidade": 10, "data": 1765130000 }
-// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao"
+// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido"
 ```
 
 ## Rotas — Estoque
@@ -57,7 +57,7 @@
 | POST | `/api/produtos/:codigo/entrada` | `quantidade` | `Produto` |
 | POST | `/api/produtos/:codigo/saida` | `quantidade` | `Produto` |
 | GET | `/api/movimentacoes` | — | `{"movimentacoes": [Movimento]}` (mais recente primeiro, até 50) |
-| GET | `/api/resumo` | — | `{"total_produtos", "produtos_estoque_baixo", "valor_estoque_centavos", "total_vendas", "faturamento_centavos"}` |
+| GET | `/api/resumo` | — | `{"total_produtos", "produtos_estoque_baixo", "valor_estoque_centavos", "total_vendas", "faturamento_centavos", "gravacao_ok"}` |
 
 ## Rotas — Caixa de autoatendimento
 
@@ -73,6 +73,10 @@
 
 Regras: o caixa tem **um carrinho só** (um totem). Um item não pode passar do estoque disponível. O estoque só baixa no pagamento.
 
-Persistência: a memória é a fonte da verdade; se salvar o CSV falhar, a operação e sua resposta de sucesso são preservadas, um aviso vai para stderr e a próxima alteração ou o encerramento tenta salvar novamente.
+Persistência: a memória é a fonte da verdade. Se qualquer gravação falhar, a operação e o status de sucesso são preservados e o objeto JSON inclui `"aviso": "Não foi possível salvar em disco; os dados ficam só na memória até a próxima gravação"`. Enquanto houver falha, outras respostas de sucesso também podem trazer esse campo. `GET /api/resumo` sempre inclui `"gravacao_ok": true|false`; uma gravação posterior bem-sucedida limpa o aviso. O Front-end deve exibir `aviso` em banner discreto e um selo no resumo quando `gravacao_ok=false`.
+
+Vendas e eventos são recuperados no reinício. Por padrão ficam em `<arquivo_do_estoque>.vendas.csv` e `<arquivo_do_estoque>.movimentos.csv`; `argv[3]` permite escolher outro arquivo de vendas. A ordem de gravação é **vendas → estoque → movimentos**, priorizando o registro do pagamento. **Não é uma transação atômica entre os arquivos**: uma venda pode ser salva sem a baixa no CSV do estoque, ou o inverso. Não há reconciliação automática após queda nesse intervalo. No mesmo processo, vendas/eventos pendentes são tentados na próxima gravação ou no encerramento; se o processo encerrar antes da recuperação, dados que só estavam na memória podem se perder.
+
+Cancelamento (`DELETE /api/carrinho`) registra `cancelamento`, com código/nome vazios e quantidade de unidades canceladas (0 se já vazio). Remover item por DELETE ou alterar sua quantidade para 0 registra `item_removido`, com a cópia do produto e quantidade retirada. Esses eventos não baixam o estoque. O log contém todo o histórico; a fila e a tela continuam mostrando só os 50 mais recentes.
 
 Limite monetário: adicionar/alterar itens ou finalizar com total acima de `INT_MAX` centavos retorna `RES_INVALIDO` antes de modificar o estado; os cálculos usam `long long`, e a consulta do total satura em `INT_MAX` se uma alteração de preço ultrapassar o limite, evitando overflow de `int` com sinal (comportamento indefinido em C).

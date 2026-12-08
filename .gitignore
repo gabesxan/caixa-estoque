@@ -4,6 +4,10 @@ api/caixa-api
 api/tests/*.bin
 *.o
 *.dSYM/
+# Históricos gerados durante o uso; não são dados de exemplo versionados.
+api/data/*.vendas.csv
+api/data/*.movimentos.csv
+api/data/vendas.csv
 # Front-end
 web/node_modules/
 web/dist/

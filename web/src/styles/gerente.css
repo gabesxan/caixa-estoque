@@ -499,9 +499,13 @@
   cursor: pointer;
 }
 
+.tabela-inventario td {
+  padding: 9px 12px;
+}
+
 .campo-contagem {
   width: 140px;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 12px;
   border-radius: var(--raio-sm);
   border: 2px solid var(--cor-tinta);
@@ -547,14 +551,14 @@
   bottom: 0;
   z-index: 2;
   margin-top: 12px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: var(--raio-md);
   border: 2px solid var(--cor-tinta);
   background: var(--cor-card);
   box-shadow: var(--sombra-recibo);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .inventario-rodape-campos {

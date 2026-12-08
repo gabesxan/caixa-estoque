@@ -78,14 +78,19 @@ export function GerentePage() {
   const estoque = useEstoque()
   const [aba, setAba] = useState<AbaGerente>('resumo')
 
+  function selecionarAba(novaAba: AbaGerente) {
+    setAba(novaAba)
+    estoque.limparMensagens()
+  }
+
   function handleTeclaAba(e: KeyboardEvent<HTMLElement>) {
     const idx = ORDEM_ABAS.indexOf(aba)
     if (e.key === 'ArrowRight') {
       e.preventDefault()
-      setAba(ORDEM_ABAS[(idx + 1) % ORDEM_ABAS.length])
+      selecionarAba(ORDEM_ABAS[(idx + 1) % ORDEM_ABAS.length])
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      setAba(ORDEM_ABAS[(idx - 1 + ORDEM_ABAS.length) % ORDEM_ABAS.length])
+      selecionarAba(ORDEM_ABAS[(idx - 1 + ORDEM_ABAS.length) % ORDEM_ABAS.length])
     }
   }
 
@@ -153,7 +158,7 @@ export function GerentePage() {
               role="tab"
               aria-selected={aba === 'resumo'}
               className={`aba-btn ${aba === 'resumo' ? 'ativa' : ''}`}
-              onClick={() => setAba('resumo')}
+              onClick={() => selecionarAba('resumo')}
             >
               <MaterialIcon name="bar_chart" size={20} />
               <span>Resumo</span>
@@ -164,7 +169,7 @@ export function GerentePage() {
               role="tab"
               aria-selected={aba === 'produtos'}
               className={`aba-btn ${aba === 'produtos' ? 'ativa' : ''}`}
-              onClick={() => setAba('produtos')}
+              onClick={() => selecionarAba('produtos')}
             >
               <MaterialIcon name="inventory_2" size={20} />
               <span>Produtos</span>
@@ -175,7 +180,7 @@ export function GerentePage() {
               role="tab"
               aria-selected={aba === 'inventario'}
               className={`aba-btn ${aba === 'inventario' ? 'ativa' : ''}`}
-              onClick={() => setAba('inventario')}
+              onClick={() => selecionarAba('inventario')}
             >
               <MaterialIcon name="assignment" size={20} />
               <span>Inventário</span>
@@ -186,7 +191,7 @@ export function GerentePage() {
               role="tab"
               aria-selected={aba === 'movimentacoes'}
               className={`aba-btn ${aba === 'movimentacoes' ? 'ativa' : ''}`}
-              onClick={() => setAba('movimentacoes')}
+              onClick={() => selecionarAba('movimentacoes')}
             >
               <MaterialIcon name="history" size={20} />
               <span>Movimentações</span>
@@ -197,7 +202,7 @@ export function GerentePage() {
               role="tab"
               aria-selected={aba === 'vendas'}
               className={`aba-btn ${aba === 'vendas' ? 'ativa' : ''}`}
-              onClick={() => setAba('vendas')}
+              onClick={() => selecionarAba('vendas')}
             >
               <MaterialIcon name="receipt_long" size={20} />
               <span>Últimas vendas</span>

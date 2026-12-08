@@ -19,6 +19,8 @@
 | RES_PAGAMENTO_INSUFICIENTE | 402  | PAGAMENTO_INSUFICIENTE   |
 | RES_SEM_MEMORIA            | 500  | SEM_MEMORIA              |
 | RES_ERRO_ARQUIVO           | 500  | ERRO_ARQUIVO             |
+| RES_PAGAMENTO_PENDENTE     | 409  | PAGAMENTO_PENDENTE       |
+| RES_SEM_PAGAMENTO_PENDENTE | 409  | SEM_PAGAMENTO_PENDENTE   |
 | RES_EAN_INVALIDO           | 400  | EAN_INVALIDO             |
 | rota inexistente           | 404  | ROTA_INEXISTENTE         |
 
@@ -48,7 +50,7 @@
 
 // Movimento
 { "tipo": "entrada", "codigo": "...", "nome": "...", "quantidade": 10, "data": 1765130000 }
-// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido"
+// tipo: "cadastro" | "entrada" | "saida" | "venda" | "remocao" | "cancelamento" | "item_removido" | "pagamento_recusado" | "pagamento_desistido"
 ```
 
 ## Rotas — Estoque
@@ -76,8 +78,13 @@
 | PUT | `/api/carrinho/itens/:codigo` | `quantidade` (0 remove) | `Carrinho` |
 | DELETE | `/api/carrinho/itens/:codigo` | — | `Carrinho` |
 | DELETE | `/api/carrinho` | — (cancela a compra) | `Carrinho` vazio |
-| POST | `/api/carrinho/pagamento` | `forma` (`dinheiro`\|`cartao`\|`pix`), `recebido_centavos` (obrigatório só no dinheiro) | 201 `Venda` |
+| POST | `/api/carrinho/pagamento` | `forma` (`dinheiro`\|`cartao`\|`pix`), `recebido_centavos` (obrigatório só no dinheiro) | dinheiro: 201 `Venda`; cartão/Pix: 202 `{"pagamento": Pagamento}` |
 | GET | `/api/vendas` | — | `{"vendas": [Venda], "total": n}` (mais recente primeiro, até 20) |
+| GET | `/api/pagamento` | — | `{"pagamento": Pagamento}` ou null |
+| POST | `/api/pagamento/simular` | `resultado=aprovado`\|`recusado` | aprovado: 201 `Venda`; recusado: 200 `{"pagamento": Pagamento}` |
+| DELETE | `/api/pagamento` | — | 200 `{"pagamento": null}`, preserva itens |
+
+Na C4, todo pagamento é de demonstração e toda `Venda` inclui `"demonstracao": true`, inclusive ao listar vendas recuperadas. Estados, trava e formato do pagamento seguem [contrato-api-v2-caixa.md](contrato-api-v2-caixa.md), seção C4. O exemplo Pix é texto fixo inválido, sem cobrança real. C3 (+18/atendente) permanece para outra fatia.
 
 Regras: o caixa tem **um carrinho só** (um totem). Um item não pode passar do estoque disponível. O estoque só baixa no pagamento.
 

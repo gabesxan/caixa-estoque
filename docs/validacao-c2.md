@@ -1,6 +1,8 @@
 # C2 — evidências de validação
 
-Ambiente: macOS ARM64, 2026-12-07. Branch `feature/c2-vendas`, baseada em `feature/integracao` com J3. Revisão independente do QA: pendente.
+Ambiente: macOS ARM64, 2026-12-07. Branch `feature/c2-vendas`, baseada em `feature/integracao` com J3. **QA: APROVADA no commit `e95dca2`.**
+
+O QA repetiu build/testes, sanitizers, `leaks` nos dois testes de histórico, suíte de API e web (18/18, lint e typecheck), todos com saída 0; confirmou Git limpo e nenhum servidor restante. A falha de permissão e a recuperação foram verificadas pela suíte automatizada, sem repetição manual fora dela. Linux não foi testado.
 
 ## Resultado real
 

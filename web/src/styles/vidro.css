@@ -10,12 +10,14 @@
   height: 0;
   pointer-events: none;
 }
-.totem-shell {
+.totem-shell,
+.gerente-shell {
   isolation: isolate;
   position: relative;
   background: var(--papel);
 }
-.totem-shell::before {
+.totem-shell::before,
+.gerente-shell::before {
   content: '';
   position: absolute;
   inset: -8%;
@@ -40,7 +42,7 @@
     transform: translate(2.5%, 1.5%) scale(1.03);
   }
 }
-.totem-shell .totem-topo,
+.totem-topo,
 .card-inicio,
 .teclado-card,
 .cupom-shell,
@@ -76,7 +78,7 @@
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
 }
-.totem-shell .totem-topo {
+.totem-topo {
   margin: 8px 16px 0;
   padding: 5px 18px;
   border-radius: 999px;
@@ -196,7 +198,7 @@
     .atendente-card,
     .teclado-card,
     .cupom-rodape,
-    .totem-shell .totem-topo
+    .totem-topo
   ) {
     backdrop-filter: url(#lente-bip) blur(1px);
   }
@@ -204,5 +206,109 @@
 @media (prefers-reduced-motion: reduce) {
   .tecla-btn:active {
     transform: none !important;
+  }
+}
+.gerente-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.gerente-conteudo {
+  min-height: 0;
+  overflow: auto;
+}
+.kpi-card,
+.abas-lista,
+.rt-DialogContent.dialog-vidro {
+  position: relative;
+  isolation: isolate;
+  background: var(--superficie);
+  border: 1px solid var(--aro);
+  border-radius: 22px;
+  box-shadow: var(--reflexo);
+  backdrop-filter: url(#lente-bip) blur(2px);
+}
+.kpi-card.alerta {
+  background: linear-gradient(130deg, #fff7ec, #fff1d9bf);
+}
+.rt-DialogContent.dialog-vidro {
+  background: linear-gradient(135deg, #fffffff5, #f8fbf5df);
+  backdrop-filter: blur(14px);
+}
+.card-painel {
+  background: #ffffffe0;
+  border: 1px solid #d8ded5;
+  border-radius: 22px;
+  box-shadow: var(--reflexo);
+  min-height: 0;
+}
+.card-painel .tabela-wrap {
+  min-height: 0;
+  overflow: auto;
+}
+.tabela-estoque thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #faf8f4;
+}
+.card-painel:has(.tabela-inventario) form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.aba-btn,
+.forma-btn {
+  position: relative;
+  isolation: isolate;
+  border-radius: 999px;
+}
+.aba-btn.ativa,
+.forma-btn.selecionada {
+  background: transparent;
+  color: #123d26;
+  border-color: transparent;
+  box-shadow: none;
+}
+.aba-btn,
+.forma-btn {
+  color: #263b31;
+}
+.trilho-liquido {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  filter: url(#fusao-bip);
+}
+.rastro-liquido,
+.pilula-liquida {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #b3e6c5;
+}
+.rastro-liquido {
+  inset: 15% 10%;
+}
+.formas-grade {
+  border-radius: 28px;
+  box-shadow: var(--reflexo);
+  background: #ffffff80;
+  padding: 4px;
+}
+.forma-btn {
+  border: 1px solid transparent;
+  background: transparent;
+}
+.gerente-shell .btn-novo-produto {
+  background: #15803d;
+  color: white;
+  border: 1px solid #146d36;
+  box-shadow: var(--reflexo);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gerente-shell::before {
+    animation: none;
   }
 }

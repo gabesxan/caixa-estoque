@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Dialogs Radix para Entrada/Saída de estoque e Confirmação de Remoção.
 
 import { useEffect, useState, type FormEvent } from 'react'
@@ -117,14 +118,8 @@ export function MovimentoDialog({
         if (!nextOpen) onFechar()
       }}
     >
-      <Dialog.Content
-        maxWidth="440px"
-        style={{
-          border: '2px solid var(--cor-tinta)',
-          borderRadius: 'var(--raio-md)',
-          backgroundColor: 'var(--cor-card)',
-        }}
-      >
+      <Dialog.Content maxWidth="440px" className="dialog-vidro">
+        <Vidro />
         <Dialog.Title style={{ margin: 0, fontWeight: 800 }}>
           {acao?.tipo === 'entrada' ? 'Entrada no estoque' : 'Saída do estoque'}
         </Dialog.Title>
@@ -276,14 +271,8 @@ export function ConfirmarRemocaoDialog({
         if (!nextOpen) onFechar()
       }}
     >
-      <Dialog.Content
-        maxWidth="440px"
-        style={{
-          border: '2px solid var(--cor-tinta)',
-          borderRadius: 'var(--raio-md)',
-          backgroundColor: 'var(--cor-card)',
-        }}
-      >
+      <Dialog.Content maxWidth="440px" className="dialog-vidro">
+        <Vidro />
         <Dialog.Title style={{ margin: 0, fontWeight: 800 }}>
           Remover produto?
         </Dialog.Title>

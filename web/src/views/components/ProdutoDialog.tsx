@@ -1,3 +1,4 @@
+import { Vidro } from './Vidro'
 // Camada VIEW (MVC) — Dialog Radix para cadastrar ou editar um produto.
 // Toda validação e conversão de preço (reais -> centavos) vem do Model (src/models/estoque.ts).
 
@@ -122,14 +123,8 @@ export function ProdutoDialog({
         if (!nextOpen) onFechar()
       }}
     >
-      <Dialog.Content
-        maxWidth="520px"
-        style={{
-          border: '2px solid var(--cor-tinta)',
-          borderRadius: 'var(--raio-md)',
-          backgroundColor: 'var(--cor-card)',
-        }}
-      >
+      <Dialog.Content maxWidth="520px" className="dialog-vidro">
+        <Vidro />
         <Dialog.Title style={{ margin: 0, fontWeight: 800 }}>
           {modoEdicao ? 'Editar produto' : 'Novo produto'}
         </Dialog.Title>

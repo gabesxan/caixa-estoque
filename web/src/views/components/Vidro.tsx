@@ -3,6 +3,13 @@ export function OpticaDoVidro() {
   return (
     <svg className="optica-vidro" aria-hidden="true" focusable="false">
       <defs>
+        <filter id="fusao-bip" x="-100%" width="300%" y="-45%" height="190%">
+          <feGaussianBlur stdDeviation="3" />
+          <feColorMatrix
+            type="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8"
+          />
+        </filter>
         <filter id="lente-bip" colorInterpolationFilters="sRGB">
           <feTurbulence
             type="fractalNoise"

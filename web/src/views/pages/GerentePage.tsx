@@ -36,6 +36,11 @@ function iconeTipoMovimento(tipo: TipoMovimento): MaterialIconName {
       return 'shopping_cart'
     case 'remocao':
       return 'delete'
+    // Tipos registrados pelo histórico de eventos do caixa (C2).
+    case 'cancelamento':
+      return 'close'
+    case 'item_removido':
+      return 'remove'
   }
 }
 

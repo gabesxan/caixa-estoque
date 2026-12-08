@@ -82,6 +82,8 @@ int main(void)
     CONFERE(contexto.estoque.inicio->quantidade == 5);
     contexto.arquivo_csv = arquivo;
     contexto_salvar(&contexto);
+    unlink(contexto.historico.arquivo_vendas);
+    unlink(contexto.historico.arquivo_movimentos);
     contexto_liberar(&contexto);
     CONFERE(unlink(arquivo) == 0);
     puts("HTTP: parser, roteamento, views e controllers passaram.");

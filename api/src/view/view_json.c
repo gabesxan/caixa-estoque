@@ -105,10 +105,20 @@ void view_movimento(Texto *texto, const Movimento *movimento)
 void view_resumo(Texto *texto, const Contexto *contexto)
 {
     texto_formatar(texto, "{\"total_produtos\":%d,\"produtos_estoque_baixo\":%d,"
-                   "\"valor_estoque_centavos\":%lld,\"total_vendas\":%d,\"faturamento_centavos\":%lld}",
+                   "\"valor_estoque_centavos\":%lld,\"total_vendas\":%d,\"faturamento_centavos\":%lld,\"gravacao_ok\":%s}",
                    contexto->estoque.tamanho, estoque_contar_baixo(&contexto->estoque),
                    estoque_valor_total(&contexto->estoque), contexto->vendas.tamanho,
-                   pilha_total_vendido(&contexto->vendas));
+                   pilha_total_vendido(&contexto->vendas), contexto->gravacao_ok ? "true" : "false");
+}
+
+/* Acrescenta aviso a um objeto JSON de sucesso já fechado, sem alterar seu status. */
+void view_aviso_gravacao(Texto *texto)
+{
+    if (texto->erro || texto->tamanho == 0 || texto->dados[texto->tamanho - 1] != '}') return;
+    texto->dados[--texto->tamanho] = '\0'; /* Reabre somente o objeto externo. */
+    texto_anexar(texto, ",\"aviso\":");
+    texto_anexar_json_string(texto, "Não foi possível salvar em disco; os dados ficam só na memória até a próxima gravação");
+    texto_anexar(texto, "}");
 }
 
 /* Troca a resposta por um erro JSON: {"erro": "mensagem", "codigo": "CODIGO"}.

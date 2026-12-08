@@ -5,6 +5,7 @@
  * movimentos) e o caminho do arquivo CSV. Aqui ficam só funções de apoio:
  * iniciar, salvar, liberar e ler campos numéricos com regra comum. */
 #include <stdio.h>
+#include <string.h>
 #include "contexto.h"
 #include "http/formulario.h"
 
@@ -18,16 +19,54 @@ void contexto_iniciar(Contexto *contexto, const char *arquivo_csv)
     carrinho_iniciar(&contexto->carrinho);
     pilha_iniciar(&contexto->vendas);
     fila_iniciar(&contexto->movimentos);
+    contexto->gravacao_ok = 1;
+    contexto->caminhos_ok = historico_iniciar(&contexto->historico, arquivo_csv, NULL) == RES_OK;
     contexto->arquivo_csv = arquivo_csv; /* Guarda o endereço do texto, sem copiar. */
 }
 
-/* Salva a cópia CSV do contexto; sem retorno. Decisão didática do CTO:
- * memória é a fonte da verdade. Não desfazemos venda, pilha ou fila se
- * o disco falhar; a próxima gravação ou o encerramento tenta novamente. */
-void contexto_salvar(const Contexto *contexto)
+/* Grava primeiro a venda (evidência do pagamento), depois estoque e eventos.
+ * NÃO há transação atômica entre arquivos: qualquer um pode falhar sozinho.
+ * A memória continua sendo a fonte da verdade; os cursores só avançam quando
+ * cada append confirma fflush/ferror/fclose. Próxima gravação tenta pendências. */
+void contexto_salvar(Contexto *contexto)
 {
-    if (persistencia_salvar(&contexto->estoque, contexto->arquivo_csv) != RES_OK) {
-        fprintf(stderr, "aviso: não foi possível salvar %s\n", contexto->arquivo_csv);
+    Resultado vendas = historico_salvar_vendas(&contexto->historico, &contexto->vendas);
+    Resultado estoque = persistencia_salvar(&contexto->estoque, contexto->arquivo_csv);
+    Resultado eventos = historico_salvar_movimentos(&contexto->historico);
+    contexto->gravacao_ok = contexto->caminhos_ok && vendas == RES_OK && estoque == RES_OK && eventos == RES_OK;
+    if (!contexto->gravacao_ok) {
+        fprintf(stderr, "aviso: não foi possível salvar em disco; pendências continuam na memória\n");
+    }
+}
+
+/* Reserva posições de eventos no contexto; devolve resultado antes da mutação. */
+Resultado contexto_reservar_eventos(Contexto *contexto, size_t quantidade)
+{
+    return historico_reservar(&contexto->historico, quantidade);
+}
+
+/* Registra cópia de produto (ou cancelamento sem produto) na fila e nas pendências. */
+void contexto_registrar(Contexto *contexto, TipoMovimento tipo, const Produto *produto, int quantidade)
+{
+    Movimento movimento = {tipo, "", "", quantidade, time(NULL)};
+    if (produto != NULL) {
+        strcpy(movimento.codigo, produto->codigo);
+        strcpy(movimento.nome, produto->nome);
+    }
+    fila_adicionar(&contexto->movimentos, &movimento);
+    historico_registrar(&contexto->historico, &movimento);
+}
+
+/* Copia todos os itens pagos para pendências, inclusive vendas com mais de 50 itens.
+ * A fila já foi preenchida pelo model; não a usamos como fonte do log completo. */
+void contexto_registrar_venda(Contexto *contexto, const Venda *venda)
+{
+    for (int i = 0; i < venda->qtd_itens; ++i) {
+        const ItemVenda *item = &venda->itens[i];
+        Movimento movimento = {MOV_VENDA, "", "", item->quantidade, venda->data};
+        strcpy(movimento.codigo, item->codigo);
+        strcpy(movimento.nome, item->nome);
+        historico_registrar(&contexto->historico, &movimento);
     }
 }
 
@@ -37,6 +76,7 @@ void contexto_salvar(const Contexto *contexto)
  * antes, o carrinho ficaria com ponteiros para memória já liberada. */
 void contexto_liberar(Contexto *contexto)
 {
+    historico_liberar(&contexto->historico);
     carrinho_esvaziar(&contexto->carrinho);
     pilha_liberar(&contexto->vendas);
     estoque_liberar(&contexto->estoque);

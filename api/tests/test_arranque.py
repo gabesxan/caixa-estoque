@@ -12,7 +12,7 @@ import time
 
 def testar(binario):
     """Inicia processo isolado e sempre o encerra; devolve nada se tudo passar."""
-    for argumentos in (["abc"], ["0"], ["65536"], ["8080", "x", "extra"]):
+    for argumentos in (["abc"], ["0"], ["65536"], ["8080", "x", "extra", "a-mais"]):
         resultado = subprocess.run([binario, *argumentos], capture_output=True, timeout=5)
         assert resultado.returncode != 0 and b"uso:" in resultado.stderr
     with tempfile.TemporaryDirectory(prefix="caixa-arranque-") as pasta:

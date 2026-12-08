@@ -112,7 +112,10 @@ void roteador_atender(Contexto *contexto, const Requisicao *requisicao, Resposta
         int combina = combinar(rota->padrao, requisicao->caminho, parametro);
         if (combina < 0) { view_erro(resposta, RES_INVALIDO); return; }
         if (combina) {
-            rota->acao(contexto, requisicao, resposta, parametro); /* Chamada indireta pelo ponteiro guardado na tabela. */
+            rota->acao(contexto, requisicao, resposta, parametro);
+            if (resposta->status >= 200 && resposta->status < 300 && !contexto->gravacao_ok) {
+                view_aviso_gravacao(&resposta->corpo);
+            } /* Chamada indireta pelo ponteiro guardado na tabela. */
             return;
         }
     }

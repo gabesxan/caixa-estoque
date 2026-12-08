@@ -195,8 +195,15 @@ Resultado historico_iniciar(Historico *historico, const char *estoque, const cha
     int a = vendas == NULL ? snprintf(historico->arquivo_vendas, sizeof historico->arquivo_vendas, "%s.vendas.csv", estoque) :
                             snprintf(historico->arquivo_vendas, sizeof historico->arquivo_vendas, "%s", vendas);
     int b = snprintf(historico->arquivo_movimentos, sizeof historico->arquivo_movimentos, "%s.movimentos.csv", estoque);
-    return a < 0 || b < 0 || (size_t)a >= sizeof historico->arquivo_vendas ||
-           (size_t)b >= sizeof historico->arquivo_movimentos ? RES_INVALIDO : RES_OK;
+    if (a <= 0 || b < 0 || (size_t)a >= sizeof historico->arquivo_vendas ||
+        (size_t)b >= sizeof historico->arquivo_movimentos) return RES_INVALIDO;
+    char temporario[TAM_CAMINHO_HISTORICO];
+    int t = snprintf(temporario, sizeof temporario, "%s.tmp", estoque);
+    if (t < 0 || (size_t)t >= sizeof temporario ||
+        strcmp(historico->arquivo_vendas, estoque) == 0 ||
+        strcmp(historico->arquivo_vendas, temporario) == 0 ||
+        strcmp(historico->arquivo_vendas, historico->arquivo_movimentos) == 0) return RES_INVALIDO;
+    return RES_OK;
 }
 
 /* Recebe estruturas vazias e carrega os dois arquivos independentes; devolve resultado. */
@@ -244,6 +251,7 @@ Resultado historico_salvar_vendas(Historico *historico, const PilhaVendas *pilha
     size_t n = 0;
     for (const Venda *v = pilha->topo; v != NULL && v->id > historico->ultima_venda_gravada; v = v->abaixo) ++n;
     if (n == 0) return RES_OK;
+    if (n > SIZE_MAX / sizeof(const Venda *)) return RES_SEM_MEMORIA;
     const Venda **ordem = malloc(n * sizeof *ordem);
     if (ordem == NULL) return RES_SEM_MEMORIA;
     const Venda *v = pilha->topo;

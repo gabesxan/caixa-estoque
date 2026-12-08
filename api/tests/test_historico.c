@@ -16,6 +16,7 @@ int main(void)
     CONFERE(fd >= 0);
     close(fd);
     Historico historico;
+    CONFERE(historico_iniciar(&historico, arquivo, arquivo) == RES_INVALIDO);
     CONFERE(historico_iniciar(&historico, arquivo, NULL) == RES_OK);
     PilhaVendas vendas;
     FilaMovimentos fila;
@@ -34,6 +35,9 @@ int main(void)
     pilha_empilhar(&vendas, primeira);
     pilha_empilhar(&vendas, segunda);
     CONFERE(historico_salvar_vendas(&historico, &vendas) == RES_OK);
+    CONFERE(historico_salvar_vendas(&historico, &vendas) == RES_OK);
+    /* Simula append confirmado no disco, mas não no cursor: ids não devem duplicar. */
+    historico.ultima_venda_gravada = 0;
     CONFERE(historico_salvar_vendas(&historico, &vendas) == RES_OK);
     CONFERE(historico_reservar(&historico, 65) == RES_OK);
     for (int i = 0; i < 65; ++i) {

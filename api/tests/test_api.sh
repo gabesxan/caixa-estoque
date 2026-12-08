@@ -158,4 +158,5 @@ fi
 if grep -E 'ERROR: AddressSanitizer|runtime error:' "$pasta/servidor.log"; then exit 1; fi
 grep -F 'QA1;Novo Cafe;300;3;3' "$pasta/produtos.csv" >/dev/null
 python3 tests/test_arranque.py "$binario"
+python3 tests/test_historico_api.py "$binario"
 echo "API: $verificacoes chamadas curl passaram; transporte e encerramento passaram."

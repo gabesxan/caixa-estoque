@@ -101,6 +101,8 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         return;
     }
     /* malloc dentro de produto_criar: pode devolver NULL se a memória acabou. */
+    Resultado reserva = contexto_reservar_eventos(contexto, 1);
+    if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
     Produto *novo = produto_criar(codigo, nome, preco, quantidade, minimo);
     if (novo == NULL) {
         view_erro(resposta, RES_SEM_MEMORIA);
@@ -112,7 +114,7 @@ void produto_cadastrar(Contexto *contexto, const Requisicao *requisicao, Respost
         view_erro(resposta, resultado);
         return;
     }
-    fila_registrar(&contexto->movimentos, MOV_CADASTRO, novo, quantidade);
+    contexto_registrar(contexto, MOV_CADASTRO, novo, quantidade);
     contexto_salvar(contexto);
     resposta->status = 201; /* 201 Created: recurso novo criado. */
     view_produto(&resposta->corpo, novo);
@@ -153,10 +155,12 @@ void produto_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta 
         view_erro(resposta, RES_EM_USO); /* Evita ponteiro pendurado no carrinho. */
         return;
     }
+    Resultado reserva = contexto_reservar_eventos(contexto, 1);
+    if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
     Produto copia = *produto; /* O registro precisa dos campos após liberar o nó. */
     Resultado resultado = estoque_remover(&contexto->estoque, parametro);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
-    fila_registrar(&contexto->movimentos, MOV_REMOCAO, &copia, copia.quantidade);
+    contexto_registrar(contexto, MOV_REMOCAO, &copia, copia.quantidade);
     contexto_salvar(contexto);
     texto_anexar(&resposta->corpo, "{\"mensagem\":\"Produto removido\"}");
 }
@@ -176,9 +180,11 @@ static void movimentar(Contexto *contexto, const Requisicao *requisicao,
         return;
     }
     /* Operador ?: escolhe qual função do model chamar. */
+    Resultado reserva = contexto_reservar_eventos(contexto, 1);
+    if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
     Resultado resultado = tipo == MOV_ENTRADA ? produto_entrada(produto, quantidade) : produto_saida(produto, quantidade);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
-    fila_registrar(&contexto->movimentos, tipo, produto, quantidade);
+    contexto_registrar(contexto, tipo, produto, quantidade);
     contexto_salvar(contexto);
     view_produto(&resposta->corpo, produto);
 }

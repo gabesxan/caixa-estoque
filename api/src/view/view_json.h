@@ -10,6 +10,8 @@ void view_venda(Texto *texto, const Venda *venda);
 void view_movimento(Texto *texto, const Movimento *movimento);
 void view_resumo(Texto *texto, const Contexto *contexto);
 /* Traduz Resultado para status e objeto de erro; limpa corpo anterior. */
+/* Acrescenta aviso ao objeto de sucesso já pronto; sem retorno. */
+void view_aviso_gravacao(Texto *texto);
 void view_erro(Resposta *resposta, Resultado resultado);
 /* Monta erro de transporte/rota com código e mensagem explícitos. */
 void view_erro_http(Resposta *resposta, int status, const char *codigo, const char *mensagem);

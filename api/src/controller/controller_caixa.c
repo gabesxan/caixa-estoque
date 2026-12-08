@@ -53,8 +53,9 @@ void carrinho_editar(Contexto *contexto, const Requisicao *requisicao, Resposta 
 {
     int quantidade;
     Resultado resultado = campo_inteiro(requisicao->corpo, "quantidade", 0, 0, &quantidade);
-    if (resultado == RES_OK) resultado = carrinho_alterar(&contexto->carrinho, parametro, quantidade);
-    responder_carrinho(contexto, resposta, resultado);
+    if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
+    if (quantidade == 0) { carrinho_excluir(contexto, requisicao, resposta, parametro); return; }
+    responder_carrinho(contexto, resposta, carrinho_alterar(&contexto->carrinho, parametro, quantidade));
 }
 
 /* DELETE /api/carrinho/itens/:codigo: tira um item do carrinho.
@@ -62,7 +63,16 @@ void carrinho_editar(Contexto *contexto, const Requisicao *requisicao, Resposta 
 void carrinho_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao;
-    responder_carrinho(contexto, resposta, carrinho_remover(&contexto->carrinho, parametro));
+    ItemCarrinho *item = carrinho_buscar(&contexto->carrinho, parametro);
+    if (item == NULL) { view_erro(resposta, RES_NAO_ENCONTRADO); return; }
+    Resultado reserva = contexto_reservar_eventos(contexto, 1);
+    if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
+    Produto produto = *item->produto; /* Salva campos antes de liberar o item. */
+    int quantidade = item->quantidade;
+    Resultado resultado = carrinho_remover(&contexto->carrinho, parametro);
+    contexto_registrar(contexto, MOV_ITEM_REMOVIDO, &produto, quantidade);
+    contexto_salvar(contexto);
+    responder_carrinho(contexto, resposta, resultado);
 }
 
 /* DELETE /api/carrinho: cancela a compra inteira. Esvazia o carrinho sem
@@ -70,7 +80,12 @@ void carrinho_excluir(Contexto *contexto, const Requisicao *requisicao, Resposta
 void carrinho_cancelar(Contexto *contexto, const Requisicao *requisicao, Resposta *resposta, const char *parametro)
 {
     (void)requisicao; (void)parametro;
+    Resultado reserva = contexto_reservar_eventos(contexto, 1);
+    if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
+    int quantidade = carrinho_total_unidades(&contexto->carrinho);
     carrinho_esvaziar(&contexto->carrinho);
+    contexto_registrar(contexto, MOV_CANCELAMENTO, NULL, quantidade);
+    contexto_salvar(contexto);
     responder_carrinho(contexto, resposta, RES_OK);
 }
 
@@ -92,10 +107,15 @@ void carrinho_pagar(Contexto *contexto, const Requisicao *requisicao, Resposta *
         return;
     }
     /* "venda" é um ponteiro de saída: o model preenche com a venda criada. */
+    size_t itens = 0;
+    for (const ItemCarrinho *item = contexto->carrinho.inicio; item != NULL; item = item->proximo) ++itens;
+    Resultado reserva = contexto_reservar_eventos(contexto, itens);
+    if (reserva != RES_OK) { view_erro(resposta, reserva); return; }
     const Venda *venda = NULL;
     Resultado resultado = caixa_finalizar(&contexto->carrinho, &contexto->vendas,
                                           &contexto->movimentos, forma, recebido, &venda);
     if (resultado != RES_OK) { view_erro(resposta, resultado); return; }
+    contexto_registrar_venda(contexto, venda);
     contexto_salvar(contexto); /* A baixa de estoque precisa ir para o disco. */
     resposta->status = 201;    /* 201 Created: uma venda nova foi registrada. */
     view_venda(&resposta->corpo, venda);

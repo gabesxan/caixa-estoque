@@ -1142,3 +1142,11 @@
   color: #991b1b;
   font-weight: 600;
 }
+.fila-contagem {
+  color: var(--cor-tinta-suave);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fila-lista li {
+    transition: none;
+  }
+}

@@ -81,7 +81,7 @@ export function TotemPage() {
         </nav>
       </header>
       <AvisoDeGravacao />
-      <FilaPainel />
+      <FilaPainel compacto={caixa.etapa !== 'inicio'} />
       {caixa.carrinho.atendimento && (
         <AtendenteOverlay
           atendimento={caixa.carrinho.atendimento}

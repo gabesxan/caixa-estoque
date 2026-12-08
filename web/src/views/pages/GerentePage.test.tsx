@@ -56,6 +56,7 @@ describe('views/GerentePage — cadastrar e filtrar produtos', () => {
           valor_estoque_centavos: 12980,
           total_vendas: 1,
           faturamento_centavos: 1500,
+          gravacao_ok: true,
         })
       }
       if (url.startsWith('/api/produtos') && metodo === 'GET') {

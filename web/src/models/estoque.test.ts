@@ -87,4 +87,15 @@ describe('models/estoque', () => {
       variante: 'positivo',
     })
   })
+
+  it('descreve cancelamento e remoção de item sem confundir com saída de estoque', () => {
+    expect(descreverTipoMovimento('cancelamento')).toEqual({
+      rotulo: 'Compra cancelada',
+      variante: 'neutro',
+    })
+    expect(descreverTipoMovimento('item_removido')).toEqual({
+      rotulo: 'Item retirado do carrinho',
+      variante: 'neutro',
+    })
+  })
 })

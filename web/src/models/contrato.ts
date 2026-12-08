@@ -1,7 +1,12 @@
 // Camada MODEL (MVC) — Tipos exatos do contrato da API em C (docs/contrato-api.md).
 // Todos os valores monetários trafegam em centavos inteiros para evitar erro de ponto flutuante.
 
-export interface Produto {
+/** Aviso de sucesso em memória cuja gravação em disco ainda está pendente. */
+export interface AvisoGravacao {
+  aviso?: string
+}
+
+export interface Produto extends AvisoGravacao {
   codigo: string
   nome: string
   preco_centavos: number
@@ -10,7 +15,7 @@ export interface Produto {
   estoque_baixo: boolean
 }
 
-export interface RespostaProdutos {
+export interface RespostaProdutos extends AvisoGravacao {
   produtos: Produto[]
   total: number
 }
@@ -38,7 +43,7 @@ export interface ItemCarrinho {
   disponivel: number
 }
 
-export interface Carrinho {
+export interface Carrinho extends AvisoGravacao {
   itens: ItemCarrinho[]
   total_centavos: number
   total_unidades: number
@@ -58,7 +63,7 @@ export interface CedulaTroco {
   quantidade: number
 }
 
-export interface Venda {
+export interface Venda extends AvisoGravacao {
   id: number
   data: number
   forma: FormaPagamento
@@ -69,12 +74,19 @@ export interface Venda {
   troco_detalhado: CedulaTroco[]
 }
 
-export interface RespostaVendas {
+export interface RespostaVendas extends AvisoGravacao {
   vendas: Venda[]
   total: number
 }
 
-export type TipoMovimento = 'cadastro' | 'entrada' | 'saida' | 'venda' | 'remocao'
+export type TipoMovimento =
+  | 'cadastro'
+  | 'entrada'
+  | 'saida'
+  | 'venda'
+  | 'remocao'
+  | 'cancelamento'
+  | 'item_removido'
 
 export interface Movimento {
   tipo: TipoMovimento
@@ -84,19 +96,20 @@ export interface Movimento {
   data: number
 }
 
-export interface RespostaMovimentacoes {
+export interface RespostaMovimentacoes extends AvisoGravacao {
   movimentacoes: Movimento[]
 }
 
-export interface ResumoEstoque {
+export interface ResumoEstoque extends AvisoGravacao {
   total_produtos: number
   produtos_estoque_baixo: number
   valor_estoque_centavos: number
   total_vendas: number
   faturamento_centavos: number
+  gravacao_ok: boolean
 }
 
-export interface MensagemApi {
+export interface MensagemApi extends AvisoGravacao {
   mensagem: string
 }
 
@@ -144,4 +157,5 @@ export const RESUMO_VAZIO: ResumoEstoque = {
   valor_estoque_centavos: 0,
   total_vendas: 0,
   faturamento_centavos: 0,
+  gravacao_ok: true,
 }

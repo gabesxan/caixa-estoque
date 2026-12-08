@@ -34,6 +34,7 @@ const RESUMO: ResumoEstoque = {
   valor_estoque_centavos: 12980,
   total_vendas: 3,
   faturamento_centavos: 4500,
+  gravacao_ok: true,
 }
 
 describe('controllers/useEstoque', () => {
